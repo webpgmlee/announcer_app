@@ -3,6 +3,7 @@ import 'package:flutter/material.dart' show ThemeMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'analysis/diction_score.dart';
+import 'analysis/language.dart';
 import 'analysis/error_stats.dart';
 import 'analysis/script_layout.dart';
 import 'audio/player.dart';
@@ -66,6 +67,7 @@ void refreshLists(WidgetRef ref) {
   ref.invalidate(allSessionsProvider);
   ref.invalidate(practiceStatsProvider);
   ref.invalidate(sessionsForScriptProvider);
+  ref.invalidate(paceProvider);
 }
 
 /// 원고 위에 그릴 것들: 어절, 끊어 읽기 표시, 메모, 자주 틀림.
@@ -146,3 +148,8 @@ class ThemeModeNotifier extends Notifier<ThemeMode> {
     await ref.read(settingsRepositoryProvider).setThemeMode(mode);
   }
 }
+
+/// 언어별 저장된 진행 속도 (메인 화면 녹음관리 카드의 "목표").
+final paceProvider = FutureProvider.family<double, ScriptLanguage>(
+  (ref, language) => ref.watch(settingsRepositoryProvider).pace(language),
+);

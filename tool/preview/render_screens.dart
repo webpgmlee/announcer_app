@@ -16,6 +16,8 @@ import 'package:announcer_app/screens/challenge_result_view.dart';
 import 'package:announcer_app/screens/challenge_screen.dart';
 import 'package:announcer_app/screens/folder_manage_screen.dart';
 import 'package:announcer_app/screens/home_menu.dart';
+import 'package:announcer_app/screens/my_screen.dart';
+import 'package:announcer_app/widgets/logo.dart';
 import 'package:announcer_app/screens/perfect_diction_screen.dart';
 import 'package:announcer_app/screens/script_detail_screen.dart';
 import 'package:announcer_app/screens/script_manage_screen.dart';
@@ -217,5 +219,24 @@ void main() {
         const ChallengeScreen(
             challengeKey: 'script:en', title: 'Evening weather', body: enBody, pace: 150, language: ScriptLanguage.en),
         '10b_en_challenge');
+  });
+
+  testWidgets('11 마이 탭', (tester) async {
+    await shoot(tester, const MyScreen(), '11_my');
+  });
+
+  testWidgets('12 시작 화면 로고', (tester) async {
+    await shoot(
+        tester,
+        const Scaffold(
+          body: Center(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              LogoMark(height: 110),
+              SizedBox(height: 28),
+              LogoText(fontSize: 38),
+            ]),
+          ),
+        ),
+        '12_splash');
   });
 }

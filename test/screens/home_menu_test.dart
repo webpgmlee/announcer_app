@@ -1,3 +1,4 @@
+import 'package:announcer_app/analysis/pitch.dart';
 import 'package:announcer_app/data/models.dart';
 import 'package:announcer_app/analysis/language.dart';
 // ignore: deprecated_member_use
@@ -12,6 +13,9 @@ void main() {
   tearDown(() => store.close());
 
   testWidgets('시작 화면 뒤에 메뉴 네 개가 보인다', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 1100);
+    addTearDown(tester.view.reset);
     await store.pumpApp(tester);
     expect(_nameLabel, findsOneWidget);
     for (final label in ['발음연습', '원고관리', '녹음관리', '퍼펙트딕션']) {
@@ -21,25 +25,73 @@ void main() {
     expect(find.textContaining('점수'), findsNothing);
   });
 
-  testWidgets('맨 위 로고에 앱 이름이 들어가고, 낮은 가로 화면에서는 한 줄로 줄어든다', (tester) async {
+  testWidgets('홈: 로고, 인사말, 연습 중 원고 이어하기, 원고 수·난이도, 녹음 빠르기, 별', (tester) async {
     tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(390, 844);
+    tester.view.physicalSize = const Size(390, 1100);
+    addTearDown(tester.view.reset);
+    final a = await store.scripts.add(Script(
+        title: '초급 · 추석 앞둔 전통시장', body: '전통시장이 붐빕니다.', difficulty: 1, createdAt: DateTime(2026)));
+    await store.scripts.add(Script(title: '고급 · 금리', body: '금리를 동결했습니다.', difficulty: 3, createdAt: DateTime(2026)));
+    await store.sessions.add(PracticeSession(
+        scriptId: a,
+        audioPath: 'x.wav',
+        elapsed: const Duration(seconds: 5),
+        syllablesPerMinute: 338,
+        pitch: const [PitchPoint(t: Duration.zero, hz: 200)],
+        createdAt: DateTime(2026, 11, 25)));
+    await store.pumpApp(tester);
+    expect(_nameLabel, findsOneWidget);
+    expect(find.text('오늘도 또렷하게, 온에어.'), findsOneWidget);
+    expect(find.text('어떤 연습을 해볼까요?'), findsOneWidget);
+    expect(find.text('연습 중 1'), findsOneWidget);
+    expect(find.text('이어하기 · 추석 앞둔 전통시장'), findsOneWidget);
+    expect(find.text('초급 1 · 중급 0 · 고급 1'), findsOneWidget);
+    expect(find.textContaining('338'), findsOneWidget);
+    expect(find.text('목표 350 · 최근 1회'), findsOneWidget);
+    expect(find.text('★ 0 / 45'), findsOneWidget);
+
+    // 화살표는 최근 연습 원고로 바로 녹음 화면을 연다.
+    await tester.tap(find.byTooltip('이어하기'));
+    await tester.pumpAndSettle();
+    expect(find.text('ON AIR'), findsOneWidget);
+  });
+
+  testWidgets('아래 탭 막대로 원고관리·녹음관리·퍼펙트딕션·마이를 오가고, 뒤로 가기는 홈으로', (tester) async {
+    await store.pumpApp(tester);
+    await tester.tap(find.byKey(const ValueKey('nav-1')));
+    await tester.pumpAndSettle();
+    expect(find.text('연습할 원고를 붙여넣어 주세요'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('nav-2')));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(AppBar, '녹음관리'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('nav-3')));
+    await tester.pumpAndSettle();
+    expect(find.text('딕션 챌린지'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('nav-4')));
+    await tester.pumpAndSettle();
+    expect(find.text('화면 테마'), findsOneWidget);
+    expect(find.text('기기 설정에 맞춤'), findsOneWidget);
+
+    final popped = await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(popped, isTrue);
+    expect(find.text('어떤 연습을 해볼까요?'), findsOneWidget);
+  });
+
+  testWidgets('홈의 원고관리 카드를 누르면 원고관리 탭으로 간다', (tester) async {
+    await store.pumpApp(tester);
+    await tester.tap(find.text('원고관리'));
+    await tester.pumpAndSettle();
+    expect(find.text('연습할 원고를 붙여넣어 주세요'), findsOneWidget);
+  });
+
+  testWidgets('가로 화면에서도 넘치지 않는다', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(844, 390);
     addTearDown(tester.view.reset);
     await store.pumpApp(tester);
-    final logo = find.byKey(const ValueKey('diction-wave'));
-    expect(logo, findsOneWidget);
-    expect(find.ancestor(of: logo, matching: _nameLabel), findsOneWidget);
-    expect(find.text('오늘도 또렷하게, 온에어.'), findsNothing);
-
-    tester.view.physicalSize = const Size(844, 390);
-    await tester.pumpAndSettle();
-    final compact = find.byKey(const ValueKey('diction-wave-compact'));
-    expect(compact, findsOneWidget);
-    expect(find.ancestor(of: compact, matching: _nameLabel), findsOneWidget);
     expect(tester.takeException(), isNull);
-    for (final label in ['발음연습', '원고관리', '녹음관리', '퍼펙트딕션']) {
-      expect(find.text(label), findsOneWidget);
-    }
+    expect(_nameLabel, findsOneWidget);
   });
 
   testWidgets('발음연습: 원고를 고르면 온에어 녹음 화면이 열린다', (tester) async {
@@ -102,6 +154,9 @@ void main() {
 
   testWidgets('퍼펙트딕션을 누르면 도전 목록이 열린다', (tester) async {
     await store.pumpApp(tester);
+    await tester.scrollUntilVisible(find.text('퍼펙트딕션'), 200);
+    await tester.ensureVisible(find.text('퍼펙트딕션'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('퍼펙트딕션'));
     await tester.pumpAndSettle();
     expect(find.text('딕션 챌린지'), findsOneWidget);
@@ -159,5 +214,5 @@ void main() {
 
 /// 로고 그림에 붙인 앱 이름 (글자는 그림으로 그려서 Text 위젯이 없다).
 final _nameLabel = find.byWidgetPredicate(
-  (w) => w is Semantics && w.properties.label == 'My Diction',
+  (w) => w is Semantics && w.properties.label == 'my diction',
 );

@@ -11,15 +11,15 @@ Future<void> pump(WidgetTester tester) => tester.pumpWidget(MaterialApp(
 
 double opacityOfTitle(WidgetTester tester) => tester
     .widget<FadeTransition>(find
-        .ancestor(of: find.text('My Diction'), matching: find.byType(FadeTransition))
+        .ancestor(of: find.text('my diction'), matching: find.byType(FadeTransition))
         .first)
     .opacity
     .value;
 
 void main() {
-  testWidgets('앱 이름과 아이콘이 페이드인된다', (tester) async {
+  testWidgets('로고와 my diction 글자가 페이드인된다', (tester) async {
     await pump(tester);
-    expect(find.text('My Diction'), findsOneWidget);
+    expect(find.text('my diction'), findsOneWidget);
     expect(find.byKey(const ValueKey('splash-icon')), findsOneWidget);
     expect(opacityOfTitle(tester), lessThan(0.1));
     await tester.pump(const Duration(milliseconds: 900));
@@ -41,7 +41,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 3600));
     expect(opacityOfTitle(tester), lessThan(0.6)); // 사라지는 중
     await tester.pumpAndSettle();
-    expect(find.text('My Diction'), findsNothing);
+    expect(find.text('my diction'), findsNothing);
     expect(find.text('메인 화면'), findsOneWidget);
   });
 
@@ -69,9 +69,9 @@ void main() {
     testWidgets('그래도 2.5초 넘게 보이고 바로 사라지지 않는다', (tester) async {
       await pumpReduced(tester);
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('My Diction'), findsOneWidget);
+      expect(find.text('my diction'), findsOneWidget);
       await tester.pump(const Duration(milliseconds: 2800)); // 3.3초
-      expect(find.text('My Diction'), findsOneWidget);
+      expect(find.text('my diction'), findsOneWidget);
       expect(find.text('메인 화면'), findsNothing);
       await tester.pumpAndSettle();
       expect(find.text('메인 화면'), findsOneWidget);

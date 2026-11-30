@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
+import '../widgets/logo.dart';
 
 /// 시작 화면 전체 길이: 페이드인 0.8초, 또렷하게 머무름 2.5초, 페이드아웃 0.7초.
 const splashDuration = Duration(milliseconds: 4000);
@@ -99,22 +100,9 @@ class _SplashScreenState extends State<SplashScreen>
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Image.asset(
-                    'assets/icon/icon.png',
-                    key: const ValueKey('splash-icon'),
-                    width: 180,
-                    height: 180,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'My Diction',
-                    style: TextStyle(
-                      fontSize: 34,
-                      fontWeight: FontWeight.w300,
-                      letterSpacing: 1.5,
-                      color: context.palette.ink,
-                    ),
-                  ),
+                  const LogoMark(key: ValueKey('splash-icon'), height: 110),
+                  const SizedBox(height: 28),
+                  const LogoText(fontSize: 38),
                 ],
               ),
             ),
