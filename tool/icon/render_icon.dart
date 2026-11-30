@@ -12,12 +12,12 @@ import 'package:flutter_test/flutter_test.dart';
 const _background = Color(0xFFFFFFFF);
 
 /// 로고 시안 "Bar D": 흰 바탕 가운데에 막대 6개 (세 번째만 파랑).
-/// [scale] 1.0이면 막대 높이가 캔버스의 40%, 적응형 앞면은 안전 영역에 맞게 줄인다.
+/// [scale] 1.0이면 막대 높이가 캔버스의 56%, 적응형 앞면은 안전 영역에 맞게 줄인다.
 void paintIcon(Canvas canvas, double size, {required bool background, double scale = 1}) {
   if (background) {
     canvas.drawRect(Offset.zero & Size(size, size), Paint()..color = _background);
   }
-  final h = size * 0.40 * scale;
+  final h = size * 0.56 * scale;
   paintLogoBars(
     canvas,
     Rect.fromCenter(center: Offset(size / 2, size / 2), width: h * logoAspect, height: h),
@@ -42,7 +42,7 @@ void main() {
   test('render app icon', () async {
     await _write('assets/icon/icon.png', background: true);
     // 적응형 아이콘은 가장자리가 잘리므로 조금 작게 그린다.
-    await _write('assets/icon/icon_foreground.png', background: false, scale: 0.8);
+    await _write('assets/icon/icon_foreground.png', background: false, scale: 0.7);
     expect(File('assets/icon/icon.png').lengthSync(), greaterThan(1000));
   });
 }

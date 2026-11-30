@@ -14,11 +14,6 @@ const _all = -1;
 const _noFolder = 0;
 
 const _levelNames = {1: '초급', 2: '중급', 3: '고급'};
-const _levelColors = {
-  1: (bg: Color(0xFFE3F1DF), fg: Color(0xFF2E6B2A)),
-  2: (bg: Color(0xFFFFF1C9), fg: Color(0xFF8A5A00)),
-  3: (bg: Color(0xFFFDE3E1), fg: Color(0xFFB3261E)),
-};
 
 /// 제목 앞의 "초급 · " 같은 난이도 말머리는 배지로 보여주므로 빼고 쓴다.
 String displayTitle(String title) => title.replaceFirst(RegExp(r'^(초급|중급|고급) · '), '');
@@ -98,7 +93,7 @@ class _ScriptBrowserState extends ConsumerState<ScriptBrowser> {
           child: ChoiceChip(
             avatar: icon == null
                 ? null
-                : Icon(icon, size: 16, color: selected == value ? context.palette.onInk : context.palette.ink),
+                : Icon(icon, size: 16, color: selected == value ? Colors.white : context.palette.ink),
             label: Text(label),
             selected: selected == value,
             showCheckmark: false,
@@ -135,7 +130,7 @@ class _ScriptBrowserState extends ConsumerState<ScriptBrowser> {
             onChanged: (v) => setState(() => _query = v),
             decoration: InputDecoration(
               hintText: '원고 검색 (제목·본문)',
-              prefixIcon: const Icon(Icons.search),
+              prefixIcon: const Icon(Icons.search_rounded),
               isDense: true,
               filled: true,
               fillColor: context.palette.surface,
@@ -157,7 +152,7 @@ class _ScriptBrowserState extends ConsumerState<ScriptBrowser> {
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
               children: [
-                chip('연습 중 ${practicingList.length}', _practicing, icon: Icons.mic_none),
+                chip('연습 중 ${practicingList.length}', _practicing, icon: Icons.mic_none_rounded),
                 chip('전체', _all),
                 for (final f in folders) chip(f.name, f.id!),
                 if (folders.isNotEmpty) chip('폴더 없음', _noFolder),
@@ -294,7 +289,7 @@ class ScriptCard extends StatelessWidget {
                 trailing ??
                     Padding(
                       padding: EdgeInsets.only(right: 8),
-                      child: Icon(Icons.chevron_right, color: context.palette.faint),
+                      child: Icon(Icons.chevron_right_rounded, color: context.palette.faint),
                     ),
               ],
             ),
@@ -312,7 +307,7 @@ class LevelBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = _levelColors[level]!;
+    final c = context.palette.level(level);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(color: c.bg, borderRadius: BorderRadius.circular(8)),

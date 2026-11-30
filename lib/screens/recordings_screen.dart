@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../widgets/cards.dart';
 import '../analysis/language.dart';
 import '../data/models.dart';
 import '../providers.dart';
@@ -68,8 +69,9 @@ class _RecordingsScreenState extends ConsumerState<RecordingsScreen> {
           ),
         ),
         AsyncData() => ListView.separated(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
           itemCount: visible!.length,
-          separatorBuilder: (_, _) => const Divider(height: 1),
+          separatorBuilder: (_, _) => const SizedBox(height: 10),
           itemBuilder: (context, i) {
             final s = visible[i];
             final script = scripts[s.scriptId]!;
@@ -77,10 +79,13 @@ class _RecordingsScreenState extends ConsumerState<RecordingsScreen> {
               key: ValueKey(s.id),
               direction: DismissDirection.endToStart,
               background: Container(
-                color: Theme.of(context).colorScheme.errorContainer,
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.errorContainer,
+                  borderRadius: BorderRadius.circular(24),
+                ),
                 alignment: Alignment.centerRight,
                 padding: const EdgeInsets.only(right: 24),
-                child: const Icon(Icons.delete_outline),
+                child: const Icon(Icons.delete_outline_rounded),
               ),
               confirmDismiss: (_) => _confirm(),
               onDismissed: (_) async {
@@ -88,17 +93,13 @@ class _RecordingsScreenState extends ConsumerState<RecordingsScreen> {
                 await ref.read(sessionRepositoryProvider).delete(s.id!);
                 refreshLists(ref);
               },
-              child: ListTile(
-                title: Text(
-                  script.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                subtitle: Text(
+              child: ListCard(
+                icon: Icons.graphic_eq_rounded,
+                title: script.title,
+                subtitle: (
                   '${formatDateTime(s.createdAt)} · '
-                  '${formatDuration(s.elapsed)} · ${script.lang == ScriptLanguage.en ? '${s.syllablesPerMinute.round()} WPM' : '1분당 ${s.syllablesPerMinute.round()}음절'}',
+                  '${formatDuration(s.elapsed)} · ${script.lang == ScriptLanguage.en ? '${s.syllablesPerMinute.round()} WPM' : '1분당 ${s.syllablesPerMinute.round()}음절'}'
                 ),
-                trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
                     builder: (_) => ResultScreen(script: script, session: s),

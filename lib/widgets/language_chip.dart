@@ -31,12 +31,12 @@ class LanguageChip extends StatelessWidget {
             ),
         ],
         child: Chip(
-          avatar: Icon(Icons.translate, size: 16, color: context.palette.ink),
+          avatar: Icon(Icons.translate_rounded, size: 16, color: context.palette.ink),
           label: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(auto ? '${value.label} (자동)' : value.label),
-              Icon(Icons.arrow_drop_down, size: 18, color: context.palette.muted),
+              Icon(Icons.expand_more_rounded, size: 18, color: context.palette.muted),
             ],
           ),
           visualDensity: VisualDensity.compact,

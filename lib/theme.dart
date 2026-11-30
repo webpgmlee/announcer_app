@@ -46,13 +46,13 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color okChipText;
 
   static const light = AppColors(
-    background: Color(0xFFF5F3EE),
-    surface: Color(0xFFFBFAF7),
+    background: Color(0xFFFFFFFF),
+    surface: Color(0xFFF7F7F5),
     ink: Color(0xFF1B1B1B),
     onInk: Color(0xFFFFFFFF),
     faint: Color(0xFFB3AFA8),
     muted: Color(0xFF8A867F),
-    line: Color(0xFFDCD8D0),
+    line: Color(0xFFE6E4E0),
     unfilled: Color(0xFFC9C5BE),
     red: Color(0xFFE5483B),
     blue: Color(0xFF3B5BFD),
@@ -80,6 +80,23 @@ class AppColors extends ThemeExtension<AppColors> {
     okChip: Color(0xFF1F3A1E),
     okChipText: Color(0xFF9AD596),
   );
+
+  /// 난이도 색: 파랑의 진하기로 단계를 나타낸다 (초급 옅게 → 고급 진하게).
+  ({Color bg, Color fg}) level(int level) {
+    final strong = AppColors.light.blue;
+    return switch (level) {
+      1 => (bg: blue.withValues(alpha: 0.12), fg: blue),
+      2 => (bg: blue.withValues(alpha: 0.32), fg: ink == AppColors.light.ink ? const Color(0xFF1E36B8) : ink),
+      _ => (bg: strong, fg: Colors.white),
+    };
+  }
+
+  /// 난이도 막대 색 (메인 화면 원고관리 카드): 초급 옅게 → 고급 진하게.
+  Color levelBar(int level) => switch (level) {
+        1 => blue.withValues(alpha: 0.3),
+        2 => blue.withValues(alpha: 0.6),
+        _ => blue,
+      };
 
   @override
   AppColors copyWith() => this;
@@ -114,23 +131,40 @@ extension AppColorsOf on BuildContext {
       Theme.of(this).extension<AppColors>() ?? AppColors.light;
 }
 
-/// 라이트/다크 테마. 글꼴은 시스템 고딕을 가는 굵기로 쓴다.
+/// 라이트/다크 테마 (시안: 둥근 카드, 파란 강조, 큰 제목). 글꼴은 시스템 고딕.
 ThemeData buildTheme([Brightness brightness = Brightness.light]) {
   final p = brightness == Brightness.dark ? AppColors.dark : AppColors.light;
-  final scheme = ColorScheme.fromSeed(seedColor: p.ink, brightness: brightness)
+  // 강조(버튼, 선택, 진행)는 파랑. 다크에서도 흰 글씨가 또렷한 진한 파랑을 쓴다.
+  final accent = AppColors.light.blue;
+  final scheme = ColorScheme.fromSeed(seedColor: accent, brightness: brightness)
       .copyWith(
-        primary: p.ink,
-        onPrimary: p.onInk,
+        primary: accent,
+        onPrimary: Colors.white,
+        secondary: accent,
         surface: p.background,
         onSurface: p.ink,
         error: p.red,
+        outline: p.line,
+        outlineVariant: p.line,
         surfaceContainerHighest: p.surface,
+        surfaceContainerHigh: p.surface,
+        surfaceContainer: p.surface,
+        surfaceContainerLow: p.surface,
       );
   final base = ThemeData(
     useMaterial3: true,
     colorScheme: scheme,
     extensions: [p],
   );
+  final text = base.textTheme.apply(bodyColor: p.ink, displayColor: p.ink);
+  RoundedRectangleBorder rounded(double r, {bool border = false}) => RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(r),
+        side: border ? BorderSide(color: p.line) : BorderSide.none,
+      );
+  OutlineInputBorder field(Color c) => OutlineInputBorder(
+        borderRadius: BorderRadius.circular(18),
+        borderSide: BorderSide(color: c),
+      );
   return base.copyWith(
     scaffoldBackgroundColor: p.background,
     appBarTheme: AppBarTheme(
@@ -138,47 +172,104 @@ ThemeData buildTheme([Brightness brightness = Brightness.light]) {
       foregroundColor: p.ink,
       elevation: 0,
       scrolledUnderElevation: 0,
+      centerTitle: false,
+      toolbarHeight: 64,
+      titleSpacing: 20,
+      titleTextStyle: text.titleLarge?.copyWith(fontSize: 22, fontWeight: FontWeight.w600, color: p.ink),
+      iconTheme: IconThemeData(color: p.ink),
     ),
     cardTheme: CardThemeData(
       color: p.surface,
       elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: const BorderRadius.all(Radius.circular(16)),
-        side: BorderSide(color: p.line),
-      ),
+      margin: EdgeInsets.zero,
+      shape: rounded(24, border: true),
+    ),
+    listTileTheme: ListTileThemeData(
+      iconColor: p.ink,
+      shape: rounded(20),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 18),
     ),
     bottomSheetTheme: BottomSheetThemeData(
       backgroundColor: p.background,
-      shape: RoundedRectangleBorder(
+      shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       showDragHandle: true,
       dragHandleColor: p.line,
     ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: p.surface,
+      shape: rounded(28),
+      titleTextStyle: text.titleLarge?.copyWith(fontSize: 20, fontWeight: FontWeight.w600),
+    ),
+    popupMenuTheme: PopupMenuThemeData(
+      color: p.surface,
+      shape: rounded(18, border: true),
+      elevation: 3,
+    ),
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: p.ink,
+      contentTextStyle: TextStyle(color: p.onInk),
+      shape: rounded(16),
+    ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        backgroundColor: p.ink,
-        foregroundColor: p.onInk,
+        backgroundColor: accent,
+        foregroundColor: Colors.white,
+        minimumSize: const Size(64, 48),
+        textStyle: text.labelLarge?.copyWith(fontSize: 15, fontWeight: FontWeight.w600),
         shape: const StadiumBorder(),
       ),
     ),
-    dividerTheme: DividerThemeData(color: p.line),
-    // 선택된 칩은 진한 바탕에 반대색 글씨, 나머지는 미색 바탕에 얇은 테두리.
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: p.ink,
+        minimumSize: const Size(64, 44),
+        side: BorderSide(color: p.line),
+        shape: const StadiumBorder(),
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(foregroundColor: brightness == Brightness.dark ? p.blue : accent),
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: p.surface,
+      border: field(p.line),
+      enabledBorder: field(p.line),
+      focusedBorder: field(accent),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+      hintStyle: TextStyle(color: p.faint),
+      labelStyle: TextStyle(color: p.muted),
+      prefixIconColor: p.muted,
+    ),
+    dividerTheme: DividerThemeData(color: p.line, space: 1),
+    // 선택된 칩은 파란 바탕에 흰 글씨, 나머지는 카드색 바탕에 얇은 테두리.
     chipTheme: ChipThemeData(
       backgroundColor: p.surface,
-      selectedColor: p.ink,
+      selectedColor: accent,
       side: BorderSide(color: p.line),
       shape: const StadiumBorder(),
-      // 글꼴은 앱 글자 모양을 그대로 쓰고 색만 바꾼다.
-      labelStyle: base.textTheme.labelLarge?.copyWith(color: p.ink),
-      secondaryLabelStyle: base.textTheme.labelLarge?.copyWith(color: p.onInk),
-      checkmarkColor: p.onInk,
+      labelStyle: text.labelLarge?.copyWith(color: p.ink),
+      secondaryLabelStyle: text.labelLarge?.copyWith(color: Colors.white),
+      checkmarkColor: Colors.white,
+      iconTheme: IconThemeData(color: p.ink, size: 16),
     ),
     floatingActionButtonTheme: FloatingActionButtonThemeData(
-      backgroundColor: p.ink,
-      foregroundColor: p.onInk,
+      backgroundColor: accent,
+      foregroundColor: Colors.white,
+      elevation: 2,
       shape: const StadiumBorder(),
     ),
-    textTheme: base.textTheme.apply(bodyColor: p.ink, displayColor: p.ink),
+    tabBarTheme: TabBarThemeData(
+      labelColor: p.ink,
+      unselectedLabelColor: p.muted,
+      indicatorColor: accent,
+      dividerColor: p.line,
+      labelStyle: text.labelLarge?.copyWith(fontSize: 15, fontWeight: FontWeight.w600),
+    ),
+    progressIndicatorTheme: ProgressIndicatorThemeData(color: accent, linearTrackColor: p.line),
+    textTheme: text,
   );
 }

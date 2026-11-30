@@ -124,21 +124,22 @@ class _ScriptEditScreenState extends ConsumerState<ScriptEditScreen> {
                 onChanged: (v) => setState(() => _folderId = v),
               ),
               const SizedBox(height: 12),
-              Row(
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   OutlinedButton.icon(
                     key: const Key('paste'),
                     onPressed: _paste,
-                    icon: const Icon(Icons.content_paste),
+                    icon: const Icon(Icons.content_paste_rounded),
                     label: const Text('복사한 글 붙여넣기'),
                   ),
-                  const Spacer(),
                   LanguageChip(
                     value: language,
                     auto: _chosenLanguage == null,
                     onChanged: (l) => setState(() => _chosenLanguage = l),
                   ),
-                  const SizedBox(width: 8),
                   Text(
                     '$units${language.unitName}',
                     style: Theme.of(context).textTheme.labelLarge,

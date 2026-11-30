@@ -15,13 +15,20 @@ const _barGap = 0.06;
 const logoAspect = 6 * _barWidth + 5 * _barGap;
 
 /// [rect] 안(세로 가운데 맞춤)에 막대 로고를 그린다. 앱 아이콘을 그리는 도구에서도 쓴다.
-void paintLogoBars(Canvas canvas, Rect rect, {required Color ink, required Color blue}) {
+/// [scales]를 주면 막대마다 높이에 곱한다 (시작 화면 애니메이션).
+void paintLogoBars(
+  Canvas canvas,
+  Rect rect, {
+  required Color ink,
+  required Color blue,
+  List<double>? scales,
+}) {
   final h = rect.height;
   final w = h * _barWidth;
   final gap = h * _barGap;
   final left = rect.center.dx - h * logoAspect / 2;
   for (var i = 0; i < logoBars.length; i++) {
-    final bh = h * logoBars[i];
+    final bh = (h * logoBars[i] * (scales?[i] ?? 1)).clamp(w, h);
     final r = Rect.fromLTWH(left + i * (w + gap), rect.center.dy - bh / 2, w, bh);
     canvas.drawRRect(
       RRect.fromRectAndRadius(r, Radius.circular(w / 2)),
@@ -32,8 +39,11 @@ void paintLogoBars(Canvas canvas, Rect rect, {required Color ink, required Color
 
 /// 막대 로고. 다크 테마에서는 검은 막대가 밝은 색이 된다.
 class LogoMark extends StatelessWidget {
-  const LogoMark({super.key, this.height = 32, this.ink, this.blue});
+  const LogoMark({super.key, this.height = 32, this.ink, this.blue, this.scales});
   final double height;
+
+  /// 막대마다 높이 비율 (없으면 모두 1). 시작 화면에서 막대가 차례로 솟는 데 쓴다.
+  final List<double>? scales;
 
   /// 막대 색 (기본: 테마 글자색), 가운데 막대 색 (기본: 테마 파랑).
   final Color? ink;
@@ -42,21 +52,23 @@ class LogoMark extends StatelessWidget {
   @override
   Widget build(BuildContext context) => CustomPaint(
         size: Size(height * logoAspect, height),
-        painter: _LogoPainter(ink ?? context.palette.ink, blue ?? context.palette.blue),
+        painter: _LogoPainter(ink ?? context.palette.ink, blue ?? context.palette.blue, scales),
       );
 }
 
 class _LogoPainter extends CustomPainter {
-  const _LogoPainter(this.ink, this.blue);
+  const _LogoPainter(this.ink, this.blue, this.scales);
   final Color ink;
   final Color blue;
+  final List<double>? scales;
 
   @override
   void paint(Canvas canvas, Size size) =>
-      paintLogoBars(canvas, Offset.zero & size, ink: ink, blue: blue);
+      paintLogoBars(canvas, Offset.zero & size, ink: ink, blue: blue, scales: scales);
 
   @override
-  bool shouldRepaint(_LogoPainter old) => old.ink != ink || old.blue != blue;
+  bool shouldRepaint(_LogoPainter old) =>
+      old.ink != ink || old.blue != blue || old.scales != scales;
 }
 
 /// 로고 글자: "my diction" (diction의 d만 파란색).

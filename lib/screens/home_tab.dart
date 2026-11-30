@@ -347,7 +347,6 @@ class _ScriptsCard extends ConsumerWidget {
     final scripts = ref.watch(scriptsProvider).value ?? const <Script>[];
     final levels = [for (var l = 1; l <= 3; l++) scripts.where((s) => s.difficulty == l).length];
     final leveled = levels.fold(0, (a, b) => a + b);
-    final shades = [p.blue, p.blue.withValues(alpha: 0.6), p.blue.withValues(alpha: 0.3)];
     return _Card(
       onTap: onTap,
       child: Column(
@@ -371,7 +370,7 @@ class _ScriptsCard extends ConsumerWidget {
                             child: Container(
                               margin: const EdgeInsets.only(right: 4),
                               decoration: BoxDecoration(
-                                color: shades[i],
+                                color: p.levelBar(i + 1),
                                 borderRadius: BorderRadius.circular(4),
                               ),
                             ),

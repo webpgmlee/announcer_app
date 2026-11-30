@@ -42,8 +42,6 @@ class PerfectDictionScreen extends ConsumerWidget {
             ),
           ],
           bottom: TabBar(
-            labelColor: context.palette.ink,
-            indicatorColor: context.palette.ink,
             tabs: [
               Tab(text: '딕션 챌린지'),
               Tab(text: '원고'),
@@ -290,7 +288,7 @@ class _ChallengeCard extends StatelessWidget {
                   if (locked) ...[
                     const SizedBox(width: 6),
                     Icon(
-                      Icons.lock_outline,
+                      Icons.lock_outline_rounded,
                       size: 18,
                       color: context.palette.faint,
                     ),

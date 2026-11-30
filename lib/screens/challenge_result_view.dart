@@ -134,7 +134,7 @@ class ChallengeResultView extends StatelessWidget {
         FilledButton.icon(
           style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
           onPressed: onRetry,
-          icon: const Icon(Icons.refresh),
+          icon: const Icon(Icons.refresh_rounded),
           label: const Text('다시 도전'),
         ),
         const SizedBox(height: 10),
@@ -173,7 +173,8 @@ class _Row extends StatelessWidget {
         child: LinearProgressIndicator(
           value: fill.clamp(0.0, 1.0),
           minHeight: 8,
-          color: context.palette.ink,
+          borderRadius: BorderRadius.circular(4),
+          color: context.palette.blue,
           backgroundColor: context.palette.line,
         ),
       ),

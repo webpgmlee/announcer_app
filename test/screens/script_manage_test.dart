@@ -1,6 +1,7 @@
 import 'package:announcer_app/analysis/pitch.dart';
 import 'package:announcer_app/analysis/language.dart';
 import 'package:announcer_app/data/models.dart';
+import 'package:announcer_app/widgets/cards.dart';
 import 'package:announcer_app/widgets/script_browser.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
@@ -26,7 +27,7 @@ void main() {
   Future<void> openMenu(WidgetTester tester, String title, String item) async {
     await tester.tap(find.descendant(
         of: find.ancestor(of: find.text(title), matching: find.byType(ScriptCard)),
-        matching: find.byIcon(Icons.more_vert)));
+        matching: find.byIcon(Icons.more_horiz_rounded)));
     await tester.pumpAndSettle();
     await tester.tap(find.text(item).last);
     await tester.pumpAndSettle();
@@ -58,7 +59,7 @@ void main() {
     await openManage(tester);
     await tester.tap(find.descendant(
         of: find.ancestor(of: find.text('날씨'), matching: find.byType(ScriptCard)),
-        matching: find.byIcon(Icons.more_vert)));
+        matching: find.byIcon(Icons.more_horiz_rounded)));
     await tester.pumpAndSettle();
     expect(find.text('연습 완료'), findsNothing);
   });
@@ -219,9 +220,9 @@ void main() {
     await openManage(tester);
     await tester.tap(find.byTooltip('폴더 관리'));
     await tester.pumpAndSettle();
-    Finder tile(String name) => find.ancestor(of: find.text(name), matching: find.byType(ListTile));
+    Finder tile(String name) => find.ancestor(of: find.text(name), matching: find.byType(ListCard));
     expect(find.descendant(of: tile('경제'), matching: find.text('기본 폴더')), findsOneWidget);
-    expect(find.descendant(of: tile('경제'), matching: find.byIcon(Icons.lock_outline)), findsOneWidget);
+    expect(find.descendant(of: tile('경제'), matching: find.byIcon(Icons.lock_outline_rounded)), findsOneWidget);
     expect(find.descendant(of: tile('경제'), matching: find.byTooltip('이름 바꾸기')), findsNothing);
     expect(find.descendant(of: tile('경제'), matching: find.byTooltip('폴더 지우기')), findsNothing);
     expect(find.descendant(of: tile('내 폴더'), matching: find.byTooltip('이름 바꾸기')), findsOneWidget);

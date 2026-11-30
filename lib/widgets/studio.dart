@@ -307,12 +307,12 @@ class PaceControl extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              button('pace-minus', Icons.remove, -rule.step, pace > rule.min),
+              button('pace-minus', Icons.remove_rounded, -rule.step, pace > rule.min),
               Text('${pace.round()}',
                   style: TextStyle(fontSize: 15, color: color, fontWeight: FontWeight.w600)),
               const SizedBox(width: 3),
               Text(language.rateLabel, style: TextStyle(fontSize: 11, color: context.palette.muted)),
-              button('pace-plus', Icons.add, rule.step, pace < rule.max),
+              button('pace-plus', Icons.add_rounded, rule.step, pace < rule.max),
             ],
           ),
         ),

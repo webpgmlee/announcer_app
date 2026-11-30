@@ -17,6 +17,11 @@ import 'package:announcer_app/screens/challenge_screen.dart';
 import 'package:announcer_app/screens/folder_manage_screen.dart';
 import 'package:announcer_app/screens/home_menu.dart';
 import 'package:announcer_app/screens/my_screen.dart';
+import 'package:announcer_app/screens/splash_screen.dart';
+import 'package:announcer_app/screens/practice_pick_screen.dart';
+import 'package:announcer_app/screens/record_screen.dart';
+import 'package:announcer_app/screens/script_edit_screen.dart';
+import 'package:announcer_app/screens/recordings_screen.dart';
 import 'package:announcer_app/widgets/logo.dart';
 import 'package:announcer_app/screens/perfect_diction_screen.dart';
 import 'package:announcer_app/screens/script_detail_screen.dart';
@@ -238,5 +243,45 @@ void main() {
           ),
         ),
         '12_splash');
+  });
+
+  testWidgets('13 녹음관리', (tester) async {
+    await shoot(tester, const RecordingsScreen(), '13_recordings');
+  });
+
+  testWidgets('14 원고 붙여넣기', (tester) async {
+    await shoot(tester, const ScriptEditScreen(), '14_edit');
+  });
+
+  testWidgets('15 녹음 화면', (tester) async {
+    final s = (await store.scripts.all()).firstWhere((x) => x.title.contains('기준금리 동결'));
+    await shoot(
+        tester,
+        Scaffold(appBar: AppBar(toolbarHeight: 44), body: RecordScreen(script: s)),
+        '15_record');
+  });
+
+  testWidgets('16 발음연습 원고 고르기', (tester) async {
+    await shoot(tester, const PracticePickScreen(), '16_pick');
+  });
+
+  testWidgets('17 시작 화면 애니메이션 장면', (tester) async {
+    tester.view.physicalSize = const Size(1170, 1200);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(RepaintBoundary(
+      key: const ValueKey('shot'),
+      child: MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: buildTheme(),
+        home: const SplashScreen(next: SizedBox()),
+      ),
+    ));
+    var at = 0;
+    for (final ms in [250, 500, 800, 1900]) {
+      await tester.pump(Duration(milliseconds: ms - at));
+      at = ms;
+      await expectLater(find.byKey(const ValueKey('shot')), matchesGoldenFile('out/17_splash_$ms.png'));
+    }
   });
 }

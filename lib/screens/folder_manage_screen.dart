@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../widgets/cards.dart';
 import '../data/folder_repository.dart';
 import '../data/models.dart';
 import '../providers.dart';
@@ -71,37 +72,36 @@ class FolderManageScreen extends ConsumerWidget {
           ),
         ),
         AsyncData(:final value) => ListView(
-          padding: const EdgeInsets.only(bottom: 96),
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
           children: [
             for (final f in value)
               if (isDefaultFolder(f))
                 // 기본 폴더(경제·시사·연예·스포츠)는 이름을 바꾸거나 지울 수 없다.
-                ListTile(
-                  leading: const Icon(Icons.folder_outlined),
-                  title: Text(f.name),
-                  subtitle: Text(
-                    '기본 폴더',
-                    style: TextStyle(color: context.palette.faint),
-                  ),
+                ListCard(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  icon: Icons.folder_outlined,
+                  title: f.name,
+                  subtitle: '기본 폴더',
                   trailing: Padding(
                     padding: EdgeInsets.only(right: 12),
                     child: Icon(
-                      Icons.lock_outline,
+                      Icons.lock_outline_rounded,
                       color: context.palette.faint,
                       size: 20,
                     ),
                   ),
                 )
               else
-                ListTile(
-                  leading: const Icon(Icons.folder_outlined),
-                  title: Text(f.name),
+                ListCard(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  icon: Icons.folder_outlined,
+                  title: f.name,
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       IconButton(
                         tooltip: '이름 바꾸기',
-                        icon: const Icon(Icons.edit_outlined),
+                        icon: const Icon(Icons.edit_note_rounded),
                         onPressed: () => _nameDialog(
                           context,
                           title: '이름 바꾸기',
@@ -114,7 +114,7 @@ class FolderManageScreen extends ConsumerWidget {
                       ),
                       IconButton(
                         tooltip: '폴더 지우기',
-                        icon: const Icon(Icons.delete_outline),
+                        icon: const Icon(Icons.delete_outline_rounded),
                         onPressed: () => _delete(context, ref, f),
                       ),
                     ],

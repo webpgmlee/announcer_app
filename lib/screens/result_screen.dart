@@ -136,7 +136,7 @@ class _ResultViewState extends State<ResultView> {
               if (widget.onRetry != null)
                 FilledButton.icon(
                   onPressed: widget.onRetry,
-                  icon: const Icon(Icons.refresh),
+                  icon: const Icon(Icons.refresh_rounded),
                   label: const Text('다시 연습'),
                 ),
             ],
@@ -184,7 +184,7 @@ class _ResultViewState extends State<ResultView> {
               if (_player != null)
                 IconButton.filledTonal(
                   onPressed: _togglePlay,
-                  icon: Icon(_playing ? Icons.pause : Icons.play_arrow),
+                  icon: Icon(_playing ? Icons.pause_rounded : Icons.play_arrow_rounded),
                   tooltip: _playing ? '멈춤' : '다시 듣기',
                 ),
             ],
@@ -223,7 +223,7 @@ class _ResultViewState extends State<ResultView> {
         if (widget.onRetry != null)
           OutlinedButton.icon(
             onPressed: widget.onRetry,
-            icon: const Icon(Icons.refresh),
+            icon: const Icon(Icons.refresh_rounded),
             label: const Text('다시 연습'),
           ),
       ],

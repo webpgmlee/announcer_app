@@ -1,5 +1,6 @@
 import 'package:announcer_app/screens/splash_screen.dart';
 import 'package:announcer_app/theme.dart';
+import 'package:announcer_app/widgets/logo.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -53,6 +54,19 @@ void main() {
     expect(find.text('메인 화면'), findsOneWidget);
   });
 
+  List<double> barScales(WidgetTester tester) =>
+      tester.widget<LogoMark>(find.byKey(const ValueKey('splash-icon'))).scales!;
+
+  testWidgets('막대가 점에서 왼쪽부터 차례로 솟아오른다', (tester) async {
+    await pump(tester);
+    expect(barScales(tester).every((s) => s < 0.2), isTrue);
+    await tester.pump(const Duration(milliseconds: 500));
+    final mid = barScales(tester);
+    expect(mid.first, greaterThan(mid.last));
+    await tester.pump(const Duration(milliseconds: 700)); // 1.2초: 모두 솟음
+    expect(barScales(tester).every((s) => s > 0.85 && s < 1.15), isTrue);
+  });
+
   test('전체 길이는 4초 (나타남 0.8 + 머무름 2.5 + 사라짐 0.7)', () {
     expect(splashDuration, const Duration(milliseconds: 4000));
   });
@@ -81,6 +95,8 @@ void main() {
       await pumpReduced(tester);
       await tester.pump(const Duration(milliseconds: 50));
       expect(opacityOfTitle(tester), closeTo(1, 0.01));
+      expect(
+          tester.widget<LogoMark>(find.byKey(const ValueKey('splash-icon'))).scales, isNull);
     });
   });
 }

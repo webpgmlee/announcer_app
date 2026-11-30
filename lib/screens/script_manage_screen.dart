@@ -118,7 +118,7 @@ class _ScriptManageScreenState extends ConsumerState<ScriptManageScreen> {
       floatingActionButton: scripts.value?.isNotEmpty == true
           ? FloatingActionButton.extended(
               onPressed: _add,
-              icon: const Icon(Icons.content_paste),
+              icon: const Icon(Icons.content_paste_rounded),
               label: const Text('원고 추가'),
             )
           : null,
@@ -129,7 +129,7 @@ class _ScriptManageScreenState extends ConsumerState<ScriptManageScreen> {
         AsyncData() => ScriptBrowser(
           onOpen: _view,
           trailing: (s, practicing) => PopupMenuButton<String>(
-            icon: const Icon(Icons.more_vert),
+            icon: const Icon(Icons.more_horiz_rounded),
             tooltip: '더보기',
             onSelected: (v) => switch (v) {
               'view' => _view(s),
@@ -168,7 +168,7 @@ class _EmptyGuide extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.article_outlined, size: 64, color: context.palette.ink),
+            Icon(Icons.description_outlined, size: 64, color: context.palette.ink),
             const SizedBox(height: 16),
             Text(
               '연습할 원고를 붙여넣어 주세요',
@@ -184,7 +184,7 @@ class _EmptyGuide extends StatelessWidget {
             const SizedBox(height: 24),
             FilledButton.icon(
               onPressed: onPaste,
-              icon: const Icon(Icons.content_paste),
+              icon: const Icon(Icons.content_paste_rounded),
               label: const Text('원고 붙여넣기'),
             ),
           ],

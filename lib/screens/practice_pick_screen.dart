@@ -65,7 +65,7 @@ class _PracticePickScreenState extends ConsumerState<PracticePickScreen> {
           onOpen: (s) => openRecordPage(context, ref, s),
           trailing: (_, _) => Padding(
             padding: EdgeInsets.only(right: 10),
-            child: Icon(Icons.mic_none, color: context.palette.muted),
+            child: Icon(Icons.mic_none_rounded, color: context.palette.muted),
           ),
         ),
         AsyncError() => const Center(child: Text('원고를 불러오지 못했어요')),

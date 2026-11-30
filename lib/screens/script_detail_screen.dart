@@ -67,7 +67,7 @@ class ScriptDetailScreen extends ConsumerWidget {
               ),
               if (practicing)
                 Chip(
-                  avatar: Icon(Icons.mic_none, size: 16, color: context.palette.red),
+                  avatar: Icon(Icons.mic_none_rounded, size: 16, color: context.palette.red),
                   label: Text('연습 중'),
                   visualDensity: VisualDensity.compact,
                 ),
@@ -78,10 +78,10 @@ class ScriptDetailScreen extends ConsumerWidget {
             spacing: 16,
             runSpacing: 4,
             children: [
-              info(Icons.text_fields, '$units${s.lang.unitName}'),
-              info(Icons.timer_outlined, readingTime(units, s.lang)),
+              info(Icons.notes_rounded, '$units${s.lang.unitName}'),
+              info(Icons.schedule_rounded, readingTime(units, s.lang)),
               info(
-                Icons.graphic_eq,
+                Icons.graphic_eq_rounded,
                 stat == null ? '녹음 없음' : '녹음 ${stat.count}번',
               ),
             ],
@@ -109,7 +109,7 @@ class ScriptDetailScreen extends ConsumerWidget {
               minimumSize: const Size.fromHeight(52),
             ),
             onPressed: () => openRecordPage(context, ref, s),
-            icon: const Icon(Icons.mic_none),
+            icon: const Icon(Icons.mic_none_rounded),
             label: const Text('이 원고로 연습'),
           ),
           if (practicing) ...[
@@ -122,7 +122,7 @@ class ScriptDetailScreen extends ConsumerWidget {
                 await ref.read(scriptRepositoryProvider).markCompleted(s.id!);
                 refreshLists(ref);
               },
-              icon: const Icon(Icons.check),
+              icon: const Icon(Icons.check_rounded),
               label: const Text('연습 완료'),
             ),
           ],
