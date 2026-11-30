@@ -284,4 +284,10 @@ void main() {
       await expectLater(find.byKey(const ValueKey('shot')), matchesGoldenFile('out/17_splash_$ms.png'));
     }
   });
+
+  testWidgets('18 퍼펙트딕션 잠긴 단계', (tester) async {
+    await shoot(tester, const PerfectDictionScreen(), '18_perfect_locked', before: () async {
+      await tester.drag(find.byKey(const ValueKey('twister-list')), const Offset(0, -520));
+    });
+  });
 }

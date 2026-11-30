@@ -59,6 +59,12 @@ void main() {
                   matching: find.byType(Scrollable))
               .first);
       expect(find.textContaining('별 5개를 모으면 열려요'), findsWidgets);
+      // 잠긴 도전 카드에는 별 대신 동그라미 자물쇠가 있다.
+      expect(
+          find.descendant(
+              of: find.ancestor(of: find.text(stage2.first.title), matching: find.byType(InkWell)),
+              matching: find.byKey(const ValueKey('lock-badge'))),
+          findsOneWidget);
       await tester.tap(find.text(stage2.first.title));
       await tester.pumpAndSettle();
       expect(find.text('앞 단계에서 별을 5개 모아 주세요'), findsOneWidget);
@@ -79,6 +85,7 @@ void main() {
                   matching: find.byType(Scrollable))
               .first);
       expect(find.textContaining('별 5개를 모으면 열려요'), findsNothing);
+      expect(find.byKey(const ValueKey('lock-badge')), findsNothing);
     });
 
     testWidgets('열린 챌린지를 누르면 도전 화면이 열린다', (tester) async {

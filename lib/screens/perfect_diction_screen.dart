@@ -107,11 +107,10 @@ class _TwisterList extends ConsumerWidget {
               ),
               if (!open)
                 Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Text(
-                    '🔒 ${stage - 1}단계에서 별 $starsToUnlock개를 모으면 열려요 '
+                  padding: const EdgeInsets.only(top: 8),
+                  child: _LockNotice(
+                    '${stage - 1}단계에서 별 $starsToUnlock개를 모으면 열려요 '
                     '(지금 ${starsInStage(stage - 1, stars)}개)',
-                    style: TextStyle(fontSize: 13, color: context.palette.faint),
                   ),
                 ),
             ],
@@ -180,7 +179,9 @@ class _MyScripts extends ConsumerWidget {
             preview: s.body.trim().split('\n').first,
             best: best[scriptKey(s.id!)],
             onTap: () async {
-              final pace = await ref.read(settingsRepositoryProvider).pace(s.lang);
+              final pace = await ref
+                  .read(settingsRepositoryProvider)
+                  .pace(s.lang);
               if (!context.mounted) return;
               await _openChallenge(
                 context,
@@ -222,11 +223,11 @@ class _ChallengeCard extends StatelessWidget {
         child: Material(
           color: context.palette.surface,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(24),
             side: BorderSide(color: context.palette.line),
           ),
           child: InkWell(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(24),
             onTap: onTap,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
@@ -257,47 +258,89 @@ class _ChallengeCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 10),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          for (var i = 0; i < 3; i++)
-                            Icon(
-                              i < stars
-                                  ? Icons.star_rounded
-                                  : Icons.star_outline_rounded,
-                              size: 20,
-                              color: i < stars
-                                  ? const Color(0xFFF2B300)
-                                  : context.palette.line,
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        best == null ? '-' : '${best!.score}',
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: context.palette.muted,
+                  // 잠긴 도전은 별 대신 동그라미 자물쇠를 보여준다.
+                  if (locked)
+                    const _LockBadge()
+                  else
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            for (var i = 0; i < 3; i++)
+                              Icon(
+                                i < stars
+                                    ? Icons.star_rounded
+                                    : Icons.star_outline_rounded,
+                                size: 20,
+                                color: i < stars
+                                    ? const Color(0xFFF2B300)
+                                    : context.palette.line,
+                              ),
+                          ],
                         ),
-                      ),
-                    ],
-                  ),
-                  if (locked) ...[
-                    const SizedBox(width: 6),
-                    Icon(
-                      Icons.lock_outline_rounded,
-                      size: 18,
-                      color: context.palette.faint,
+                        const SizedBox(height: 2),
+                        Text(
+                          best == null ? '-' : '${best!.score}',
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: context.palette.muted,
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
                 ],
               ),
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// 잠긴 도전 카드 오른쪽의 동그라미 자물쇠.
+class _LockBadge extends StatelessWidget {
+  const _LockBadge();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    key: const ValueKey('lock-badge'),
+    width: 40,
+    height: 40,
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      color: context.palette.background,
+      border: Border.all(color: context.palette.line),
+    ),
+    child: Icon(Icons.lock_rounded, size: 18, color: context.palette.muted),
+  );
+}
+
+/// 단계 제목 아래의 잠금 안내 (자물쇠 + 여는 조건).
+class _LockNotice extends StatelessWidget {
+  const _LockNotice(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(10, 6, 14, 6),
+      decoration: BoxDecoration(
+        color: p.blue.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.lock_rounded, size: 15, color: p.blue),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(text, style: TextStyle(fontSize: 13, color: p.blue)),
+          ),
+        ],
       ),
     );
   }
