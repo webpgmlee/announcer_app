@@ -91,12 +91,16 @@ void main() {
       expect(find.text('메인 화면'), findsOneWidget);
     });
 
-    testWidgets('페이드 없이 처음부터 또렷하게 보인다', (tester) async {
+    testWidgets('로고 애니메이션은 그대로 보여준다 (막대가 차례로 솟아오름)', (tester) async {
       await pumpReduced(tester);
-      await tester.pump(const Duration(milliseconds: 50));
+      expect(barScales(tester).every((s) => s < 0.2), isTrue);
+      expect(opacityOfTitle(tester), lessThan(0.1));
+      await tester.pump(const Duration(milliseconds: 500));
+      final mid = barScales(tester);
+      expect(mid.first, greaterThan(mid.last));
+      await tester.pump(const Duration(milliseconds: 700));
+      expect(barScales(tester).every((s) => s > 0.85 && s < 1.15), isTrue);
       expect(opacityOfTitle(tester), closeTo(1, 0.01));
-      expect(
-          tester.widget<LogoMark>(find.byKey(const ValueKey('splash-icon'))).scales, isNull);
     });
   });
 }

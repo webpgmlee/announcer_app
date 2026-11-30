@@ -1,6 +1,6 @@
-// ignore: deprecated_member_use
 import 'dart:math';
 
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
@@ -26,6 +26,7 @@ class _SplashScreenState extends State<SplashScreen>
     with SingleTickerProviderStateMixin {
   // 폰에서 애니메이션을 꺼 두면(삼성 절전 모드·애니메이션 제거 등) Flutter는 애니메이션 시간을
   // 5%로 줄인다. 시작 화면은 "보여주는 시간"을 이 컨트롤러로 재므로, 시간은 그대로 지킨다.
+  // 시작 화면 로고 애니메이션도 이 설정과 상관없이 그대로 보여준다 (짧은 로고 연출이라 끄지 않음).
   late final _c = AnimationController(
     vsync: this,
     duration: splashDuration,
@@ -111,8 +112,6 @@ class _SplashScreenState extends State<SplashScreen>
 
   @override
   Widget build(BuildContext context) {
-    // 애니메이션을 꺼 둔 사용자에게는 나타나고 사라지는 효과 없이 바로 또렷하게 보여준다.
-    final still = MediaQuery.disableAnimationsOf(context);
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: _goNext,
@@ -120,9 +119,9 @@ class _SplashScreenState extends State<SplashScreen>
         backgroundColor: context.palette.background,
         body: Center(
           child: FadeTransition(
-            opacity: still ? kAlwaysCompleteAnimation : _opacity,
+            opacity: _opacity,
             child: ScaleTransition(
-              scale: still ? kAlwaysCompleteAnimation : _scale,
+              scale: _scale,
               child: AnimatedBuilder(
                 animation: _c,
                 builder: (context, _) => Column(
@@ -131,11 +130,11 @@ class _SplashScreenState extends State<SplashScreen>
                     LogoMark(
                       key: const ValueKey('splash-icon'),
                       height: 110,
-                      scales: still ? null : _barScales(),
+                      scales: _barScales(),
                     ),
                     const SizedBox(height: 28),
                     Transform.translate(
-                      offset: Offset(0, still ? 0 : _textLift),
+                      offset: Offset(0, _textLift),
                       child: const LogoText(fontSize: 38),
                     ),
                   ],
