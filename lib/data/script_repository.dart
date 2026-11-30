@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:sqflite/sqflite.dart';
 
+import '../analysis/language.dart';
 import '../analysis/script_layout.dart';
 import 'memo_repository.dart';
 import 'models.dart';
@@ -24,6 +25,7 @@ class ScriptRepository {
       'difficulty': s.difficulty,
       'is_premium': s.isPremium ? 1 : 0,
       'folder_id': s.folderId,
+      'language': s.lang.code,
       'created_at': s.createdAt.millisecondsSinceEpoch,
     });
   }
@@ -44,6 +46,7 @@ class ScriptRepository {
               completedAt: r['completed_at'] == null
                   ? null
                   : DateTime.fromMillisecondsSinceEpoch(r['completed_at'] as int),
+              language: ScriptLanguage.fromCode(r['language'] as String?),
               createdAt:
                   DateTime.fromMillisecondsSinceEpoch(r['created_at'] as int),
             ))
@@ -91,6 +94,11 @@ class ScriptRepository {
       where: 'id = ?', whereArgs: [scriptId]);
 
   /// 원고를 다른 폴더로 옮긴다. [folderId]가 null이면 폴더 없음.
+  /// 원고 언어를 바꾼다 (자동으로 정한 값이 틀렸을 때).
+  Future<void> setLanguage(int scriptId, ScriptLanguage language) => _db.update(
+      'scripts', {'language': language.code},
+      where: 'id = ?', whereArgs: [scriptId]);
+
   Future<void> moveToFolder(int scriptId, int? folderId) => _db.update(
       'scripts', {'folder_id': folderId},
       where: 'id = ?', whereArgs: [scriptId]);
@@ -106,6 +114,7 @@ class ScriptRepository {
       difficulty: s.difficulty,
       isPremium: s.isPremium,
       folderId: s.folderId,
+      language: s.lang,
       createdAt: DateTime.now(),
     ));
     await setPauses(id, pauseMarks);

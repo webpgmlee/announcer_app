@@ -11,11 +11,13 @@ import 'package:path/path.dart' as p;
 class FakeEngine implements ChunkEngine {
   final received = <Duration>[];
   final paths = <String>[];
+  final languages = <String>[];
 
   @override
   Future<Transcript> transcribeChunk(String wavPath,
-      {void Function(double progress)? onProgress}) async {
+      {void Function(double progress)? onProgress, String language = 'ko'}) async {
     paths.add(wavPath);
+    languages.add(language);
     final samples = readWav(wavPath);
     received.add(Duration(milliseconds: samples.length * 1000 ~/ 16000));
     final n = received.length - 1;
@@ -67,6 +69,13 @@ void main() {
     for (var i = 1; i < progress.length; i++) {
       expect(progress[i], greaterThan(progress[i - 1]));
     }
+  });
+
+  test('인식 언어를 조각마다 그대로 넘긴다', () async {
+    final engine = FakeEngine();
+    await ChunkedTranscriber(engine, tempDirectory: dir)
+        .transcribe(wav('en.wav', const Duration(seconds: 40)), language: 'en');
+    expect(engine.languages, ['en', 'en']);
   });
 
   test('조각 임시 파일은 끝나면 지운다', () async {

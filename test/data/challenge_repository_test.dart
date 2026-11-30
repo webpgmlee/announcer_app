@@ -26,9 +26,9 @@ void main() {
   });
   tearDown(() => db.close());
 
-  test('스키마 버전은 7', () async {
-    expect(currentSchemaVersion, 7);
-    expect(await db.getVersion(), 7);
+  test('스키마 버전은 7 이상 (도전 기록 테이블이 생긴 버전)', () async {
+    expect(currentSchemaVersion, greaterThanOrEqualTo(7));
+    expect(await db.getVersion(), currentSchemaVersion);
   });
 
   test('도전 키 만들기', () {

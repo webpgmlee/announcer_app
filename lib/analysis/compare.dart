@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'language.dart';
 import 'read_aloud.dart';
 
 enum MarkStatus { matched, misheard, missing, extra }
@@ -44,23 +45,38 @@ class _Step {
 
 final _unitChar = RegExp(r'[\p{L}\p{N}]', unicode: true);
 
-/// 어절 목록을 읽는 소리 기준 글자 단위로 펼친다. 공백과 문장부호는 버린다.
-List<_Unit> _units(List<String> words) => [
+/// 어절 목록을 비교 단위로 펼친다. 한국어는 읽는 소리 글자, 영어는 읽기 규칙을 적용한 단어.
+/// 공백과 문장부호는 버린다.
+List<_Unit> _units(List<String> words, ScriptLanguage language) => [
       for (var w = 0; w < words.length; w++)
-        for (final c in readAloud(words[w]).split(''))
-          if (_unitChar.hasMatch(c)) _Unit(c, w),
+        if (language == ScriptLanguage.en)
+          for (final t in englishTokens(words[w])) _Unit(t, w)
+        else
+          for (final c in readAloud(words[w]).split(''))
+            if (_unitChar.hasMatch(c)) _Unit(c, w),
     ];
 
 List<String> _words(String text) =>
     text.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
 
 /// 원고와 인식 결과를 맞춰 본다. 띄어쓰기와 숫자·영어 표기 차이는 무시한다.
-List<WordMark> compareToScript(String script, String transcript) {
+/// 한국어는 글자 단위, 영어는 단어 단위로 맞춰 본다 (대소문자·문장부호 무시).
+List<WordMark> compareToScript(
+  String script,
+  String transcript, {
+  ScriptLanguage language = ScriptLanguage.ko,
+}) {
   final scriptWords = _words(script);
   if (scriptWords.isEmpty) return const [];
   final heardWords = _words(transcript);
-  final s = _units(scriptWords);
-  final h = _units(heardWords);
+  final s = _units(scriptWords, language);
+  final h = _units(heardWords, language);
+  // 들린 말을 모을 때 한국어는 글자를 붙이고, 영어는 단어 사이를 띄운다.
+  final sep = language == ScriptLanguage.en ? ' ' : '';
+  void add(StringBuffer b, String t) {
+    if (b.isNotEmpty) b.write(sep);
+    b.write(t);
+  }
   final steps = _align(s, h);
 
   // 원고 어절별 집계
@@ -93,22 +109,22 @@ List<WordMark> compareToScript(String script, String transcript) {
     switch (st.op) {
       case _Op.match:
         matched[s[st.s].word]++;
-        heard[s[st.s].word].write(h[st.h].char);
+        add(heard[s[st.s].word], h[st.h].char);
       case _Op.sub:
-        heard[s[st.s].word].write(h[st.h].char);
+        add(heard[s[st.s].word], h[st.h].char);
       case _Op.del:
         deleted[s[st.s].word]++;
       case _Op.ins:
         if (prevWord[k] != -1 && prevWord[k] == nextWord[k]) {
           insideIns[prevWord[k]]++;
-          heard[prevWord[k]].write(h[st.h].char);
+          add(heard[prevWord[k]], h[st.h].char);
         } else {
           final before = nextWord[k] == -1 ? scriptWords.length : nextWord[k];
           final hw = h[st.h].word;
           if (extras.isNotEmpty &&
               extras.last.before == before &&
               extras.last.heardWord == hw) {
-            extras.last.text.write(h[st.h].char);
+            add(extras.last.text, h[st.h].char);
           } else {
             extras.add((before: before, heardWord: hw, text: StringBuffer(h[st.h].char)));
           }

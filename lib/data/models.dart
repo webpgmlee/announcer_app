@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../analysis/compare.dart';
+import '../analysis/language.dart';
 import '../analysis/pitch.dart';
 
 /// 연습할 원고. v1은 사용자가 붙여넣은 원고만 있고 모두 무료다.
@@ -15,6 +16,7 @@ class Script {
     this.isPremium = false,
     this.folderId,
     this.completedAt,
+    this.language,
     required this.createdAt,
   });
 
@@ -30,7 +32,13 @@ class Script {
 
   /// 마지막으로 "연습 완료"를 누른 시각. 이보다 나중에 녹음하면 다시 연습 중이 된다.
   final DateTime? completedAt;
+
+  /// 원고 언어. 저장할 때 비어 있으면 본문 글자로 정한다([detectLanguage]).
+  final ScriptLanguage? language;
   final DateTime createdAt;
+
+  /// 진행·비교·측정에 쓰는 언어. 정해진 값이 없으면 본문으로 판별한다.
+  ScriptLanguage get lang => language ?? detectLanguage(body);
 }
 
 /// 원고를 묶는 폴더 (폴더 안의 폴더는 없다).

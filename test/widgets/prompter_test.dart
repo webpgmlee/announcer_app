@@ -131,10 +131,10 @@ void main() {
     final partial = tester.widget<Text>(find.byKey(const ValueKey('fill-5')));
     final spans = (partial.textSpan! as TextSpan).children!.cast<TextSpan>();
     expect(spans.map((s) => s.text), ['시작하겠', '습니다.']);
-    expect(spans[0].style!.color, filledColor);
-    expect(spans[1].style!.color, unfilledColor);
+    expect(spans[0].style!.color, AppColors.light.ink);
+    expect(spans[1].style!.color, AppColors.light.unfilled);
     final done = tester.widget<Text>(find.text('뉴스를'));
-    expect(done.style!.color, filledColor);
+    expect(done.style!.color, AppColors.light.ink);
     expect(find.byKey(const ValueKey('fill-6')), findsNothing);
   });
 

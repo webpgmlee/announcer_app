@@ -112,8 +112,7 @@ class _PrompterState extends State<Prompter> {
 }
 
 /// 노래방 채우기 색: 읽은 글자는 진하게, 아직 안 읽은 글자는 흐리게.
-const filledColor = Palette.ink;
-const unfilledColor = Color(0xFFC9C5BE);
+// 색은 테마를 따른다: 읽은 글자 [AppColors.ink], 아직 안 읽은 글자 [AppColors.unfilled].
 
 enum _LineState { past, current, next }
 
@@ -134,9 +133,9 @@ class _Line extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (size, color) = switch (state) {
-      _LineState.past => (20.0, Palette.faint),
-      _LineState.current => (30.0, Palette.ink),
-      _LineState.next => (24.0, Palette.faint),
+      _LineState.past => (20.0, context.palette.faint),
+      _LineState.current => (30.0, context.palette.ink),
+      _LineState.next => (24.0, context.palette.faint),
     };
     final style = TextStyle(
         fontSize: size, color: color, fontWeight: FontWeight.w300, height: 1.35);
@@ -156,7 +155,7 @@ class _Line extends StatelessWidget {
             child: hasFrequent
                 ? Padding(
                     padding: EdgeInsets.only(top: size * 0.6),
-                    child: const CircleAvatar(radius: 3, backgroundColor: Palette.red),
+                    child: CircleAvatar(radius: 3, backgroundColor: context.palette.red),
                   )
                 : null,
           ),
@@ -192,11 +191,11 @@ class _Word extends StatelessWidget {
   /// 지금 문장에 속한 어절이면 true (노래방 채우기 대상).
   final bool current;
 
-  Widget _text() {
+  Widget _text(BuildContext context) {
     final w = prompter.words[index];
     if (!current || !prompter.karaoke) return Text(w, style: style);
-    final filled = style.copyWith(color: filledColor);
-    final unfilled = style.copyWith(color: unfilledColor);
+    final filled = style.copyWith(color: context.palette.ink);
+    final unfilled = style.copyWith(color: context.palette.unfilled);
     if (index < prompter.activeWord) return Text(w, style: filled);
     if (index > prompter.activeWord) return Text(w, style: unfilled);
     final n = (prompter.wordFill.clamp(0.0, 1.0) * w.length).round();
@@ -217,15 +216,15 @@ class _Word extends StatelessWidget {
     final wrong = prompter.stats.wrong[index] ?? 0;
     final frequent = prompter.stats.isFrequent(index);
 
-    Widget word = _text();
+    Widget word = _text(context);
     if (emphasis) {
       word = Container(
         key: ValueKey('emphasis-$index'),
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [Colors.transparent, Colors.transparent, Palette.emphasis, Palette.emphasis],
+            colors: [Colors.transparent, Colors.transparent, context.palette.emphasis, context.palette.emphasis],
             stops: [0, 0.55, 0.55, 1],
           ),
         ),
@@ -237,7 +236,7 @@ class _Word extends StatelessWidget {
         key: ValueKey('frequent-$index'),
         clipBehavior: Clip.none,
         children: [
-          CustomPaint(foregroundPainter: _WavyUnderline(), child: word),
+          CustomPaint(foregroundPainter: _WavyUnderline(context.palette.red), child: word),
           Positioned(
             right: -10,
             top: -6,
@@ -245,9 +244,9 @@ class _Word extends StatelessWidget {
               width: 18,
               height: 18,
               alignment: Alignment.center,
-              decoration: const BoxDecoration(color: Palette.memo, shape: BoxShape.circle),
+              decoration: BoxDecoration(color: context.palette.memo, shape: BoxShape.circle),
               child: Text('$wrong',
-                  style: const TextStyle(fontSize: 11, color: Palette.red, height: 1)),
+                  style: TextStyle(fontSize: 11, color: context.palette.red, height: 1)),
             ),
           ),
         ],
@@ -270,11 +269,11 @@ class _Word extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
               constraints: const BoxConstraints(maxWidth: 280),
               decoration: BoxDecoration(
-                color: Palette.memo,
+                color: context.palette.memo,
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Text(memo.text,
-                  style: const TextStyle(fontSize: 14, color: Palette.memoText)),
+                  style: TextStyle(fontSize: 14, color: context.palette.memoText)),
             ),
         ],
       ),
@@ -310,7 +309,7 @@ class _Gap extends StatelessWidget {
         child: Text(mark,
             style: TextStyle(
                 fontSize: fontSize,
-                color: Palette.red.withValues(alpha: 0.75),
+                color: context.palette.red.withValues(alpha: 0.75),
                 fontWeight: FontWeight.w200,
                 height: 1.35)),
       ),
@@ -319,10 +318,13 @@ class _Gap extends StatelessWidget {
 }
 
 class _WavyUnderline extends CustomPainter {
+  _WavyUnderline(this.color);
+  final Color color;
+
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = Palette.red
+      ..color = color
       ..strokeWidth = 1.6
       ..style = PaintingStyle.stroke;
     final y = size.height - 2;

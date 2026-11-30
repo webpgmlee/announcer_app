@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../analysis/language.dart';
 import '../analysis/compare.dart';
 import '../analysis/intonation.dart';
 import '../audio/player.dart';
@@ -169,7 +170,7 @@ class _ResultViewState extends State<ResultView> {
               const SizedBox(width: 12),
               Expanded(
                 child: _Metric(
-                  label: '1분당 음절',
+                  label: widget.script.lang == ScriptLanguage.en ? '1분당 단어 (WPM)' : '1분당 음절',
                   value: s.syllablesPerMinute.round().toString(),
                 ),
               ),

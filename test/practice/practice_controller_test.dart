@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:announcer_app/analysis/compare.dart';
 import 'package:announcer_app/analysis/karaoke.dart';
+import 'package:announcer_app/analysis/language.dart';
 import 'package:announcer_app/analysis/script_layout.dart';
 import 'package:announcer_app/analysis/syllable_rate.dart';
 import 'package:announcer_app/audio/recorder.dart';
@@ -51,11 +52,13 @@ class FakeRecorder implements Recorder {
 class FakeTranscriber implements Transcriber {
   Completer<Transcript> next = Completer();
   int calls = 0;
+  String? lastLanguage;
 
   @override
   Future<Transcript> transcribe(String wavPath,
-      {void Function(double progress)? onProgress}) {
+      {void Function(double progress)? onProgress, String language = 'ko'}) {
     calls++;
+    lastLanguage = language;
     onProgress?.call(0.5);
     return next.future;
   }
@@ -476,5 +479,49 @@ void main() {
     });
 
     test('도전은 정해진 속도를 쓴다', () => expect(cc.pace, 300));
+  });
+
+  test('영어 원고: 영어로 인식하고, WPM으로 재고, 단어 단위로 맞춰 본다', () async {
+    final en = Script(
+      id: 1,
+      title: 'news',
+      body: 'Good evening, everyone. Welcome to the news.',
+      language: ScriptLanguage.en,
+      createdAt: DateTime(2026),
+    );
+    final ec = PracticeController(
+      script: en,
+      recorder: recorder,
+      transcriber: transcriber,
+      sessions: sessions,
+    );
+    addTearDown(ec.dispose);
+    // 기본 진행 속도는 150 WPM: 7단어 → 2.8초, 쉼표 쉼 0.3초 + 마침표 숨 0.6초 × 2
+    expect(ec.pace, 150);
+    expect(ec.state.remaining.inMilliseconds, closeTo(4300, 1));
+    ec.setPace(999);
+    expect(ec.pace, 250);
+    ec.setPace(150);
+
+    await ec.start();
+    recorder.result = recording(sine(const Duration(seconds: 3)));
+    await ec.stop();
+    // 7단어를 3초에 → 140 WPM
+    expect(ec.state.session!.syllablesPerMinute, closeTo(140, 3));
+    expect(transcriber.lastLanguage, 'en');
+
+    transcriber.next.complete(const Transcript(
+        text: 'Good evening everyone. Welcome to the new', words: []));
+    await ec.transcription;
+    final marks = ec.state.marks!;
+    expect(marks.where((m) => m.status != MarkStatus.matched).map((m) => '${m.scriptWord}:${m.heardWord}'),
+        ['news.:new']);
+  });
+
+  test('한국어 원고는 한국어로 인식한다', () async {
+    await c.start();
+    recorder.result = recording(sine(const Duration(seconds: 2)));
+    await c.stop();
+    expect(transcriber.lastLanguage, 'ko');
   });
 }

@@ -64,10 +64,10 @@ class FolderManageScreen extends ConsumerWidget {
         label: const Text('폴더 추가'),
       ),
       body: switch (folders) {
-        AsyncData(:final value) when value.isEmpty => const Center(
+        AsyncData(:final value) when value.isEmpty => Center(
           child: Text(
             '아직 폴더가 없어요',
-            style: TextStyle(fontSize: 16, color: Palette.muted),
+            style: TextStyle(fontSize: 16, color: context.palette.muted),
           ),
         ),
         AsyncData(:final value) => ListView(
@@ -79,15 +79,15 @@ class FolderManageScreen extends ConsumerWidget {
                 ListTile(
                   leading: const Icon(Icons.folder_outlined),
                   title: Text(f.name),
-                  subtitle: const Text(
+                  subtitle: Text(
                     '기본 폴더',
-                    style: TextStyle(color: Palette.faint),
+                    style: TextStyle(color: context.palette.faint),
                   ),
-                  trailing: const Padding(
+                  trailing: Padding(
                     padding: EdgeInsets.only(right: 12),
                     child: Icon(
                       Icons.lock_outline,
-                      color: Palette.faint,
+                      color: context.palette.faint,
                       size: 20,
                     ),
                   ),

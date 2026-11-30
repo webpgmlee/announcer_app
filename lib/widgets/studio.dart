@@ -3,7 +3,7 @@ import 'dart:math';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
-import '../analysis/karaoke.dart';
+import '../analysis/language.dart';
 import '../analysis/live_metrics.dart';
 import '../analysis/syllable_rate.dart';
 import '../theme.dart';
@@ -15,7 +15,7 @@ class OnAirBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = active ? Palette.red : Palette.faint;
+    final color = active ? context.palette.red : context.palette.faint;
     return AnimatedContainer(
       duration: const Duration(milliseconds: 300),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
@@ -23,7 +23,7 @@ class OnAirBadge extends StatelessWidget {
         borderRadius: BorderRadius.circular(24),
         border: Border.all(color: color, width: 2.2),
         boxShadow: active
-            ? [BoxShadow(color: Palette.red.withValues(alpha: 0.35), blurRadius: 18, spreadRadius: 2)]
+            ? [BoxShadow(color: context.palette.red.withValues(alpha: 0.35), blurRadius: 18, spreadRadius: 2)]
             : const [],
       ),
       child: Text('ON AIR',
@@ -44,13 +44,13 @@ class LevelChips extends StatelessWidget {
   Widget build(BuildContext context) => Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(label, style: const TextStyle(color: Palette.muted, fontSize: 13)),
+          Text(label, style: TextStyle(color: context.palette.muted, fontSize: 13)),
           const SizedBox(width: 6),
           Container(
             padding: const EdgeInsets.all(2),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: Palette.line),
+              border: Border.all(color: context.palette.line),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -59,13 +59,13 @@ class LevelChips extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
-                      color: i == selected ? Palette.okChip : Colors.transparent,
+                      color: i == selected ? context.palette.okChip : Colors.transparent,
                       borderRadius: BorderRadius.circular(16),
                     ),
                     child: Text(options[i],
                         style: TextStyle(
                           fontSize: 13,
-                          color: i == selected ? Palette.okChipText : Palette.faint,
+                          color: i == selected ? context.palette.okChipText : context.palette.faint,
                         )),
                   ),
               ],
@@ -94,23 +94,23 @@ class Waveform extends StatelessWidget {
       child: Row(
         children: [
           for (var i = 0; i < count; i++)
-            Expanded(child: Center(child: _bar(i < empty ? null : recent[i - empty]))),
+            Expanded(child: Center(child: _bar(context, i < empty ? null : recent[i - empty]))),
         ],
       ),
     );
   }
 
-  Widget _bar(double? db) {
+  Widget _bar(BuildContext context, double? db) {
     if (db == null) {
       return Container(
-          width: 3, height: 3, decoration: const BoxDecoration(color: Palette.line, shape: BoxShape.circle));
+          width: 3, height: 3, decoration: BoxDecoration(color: context.palette.line, shape: BoxShape.circle));
     }
     final h = ((db + 60) / 60).clamp(0.08, 1.0) * 40;
     return Container(
       width: 3,
       height: h,
       decoration: BoxDecoration(
-        color: db > loudDb ? Palette.red : Palette.ink,
+        color: db > loudDb ? context.palette.red : context.palette.ink,
         borderRadius: BorderRadius.circular(2),
       ),
     );
@@ -133,19 +133,19 @@ class ScriptProgressBar extends StatelessWidget {
               Container(
                 height: 8,
                 decoration: BoxDecoration(
-                    color: Palette.line, borderRadius: BorderRadius.circular(4)),
+                    color: context.palette.line, borderRadius: BorderRadius.circular(4)),
               ),
               AnimatedContainer(
                 duration: const Duration(milliseconds: 300),
                 width: c.maxWidth * progress.clamp(0.0, 1.0),
                 height: 8,
                 decoration: BoxDecoration(
-                    color: Palette.blue, borderRadius: BorderRadius.circular(4)),
+                    color: context.palette.blue, borderRadius: BorderRadius.circular(4)),
               ),
               for (final d in dots)
                 Positioned(
                   left: (c.maxWidth * d.clamp(0.0, 1.0) - 4).clamp(0.0, c.maxWidth - 8),
-                  child: const CircleAvatar(radius: 4, backgroundColor: Palette.red),
+                  child: CircleAvatar(radius: 4, backgroundColor: context.palette.red),
                 ),
             ],
           ),
@@ -193,7 +193,7 @@ class _TapeControlsState extends State<TapeControls> with SingleTickerProviderSt
   Widget build(BuildContext context) {
     Widget reel() => RotationTransition(
           turns: _spin,
-          child: const CustomPaint(size: Size(52, 52), painter: _ReelPainter()),
+          child: CustomPaint(size: const Size(52, 52), painter: _ReelPainter(context.palette.ink)),
         );
     return SizedBox(
       height: 84,
@@ -204,7 +204,7 @@ class _TapeControlsState extends State<TapeControls> with SingleTickerProviderSt
             left: 26,
             right: 26,
             bottom: 14,
-            child: Container(height: 1.4, color: Palette.ink),
+            child: Container(height: 1.4, color: context.palette.ink),
           ),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -219,14 +219,14 @@ class _TapeControlsState extends State<TapeControls> with SingleTickerProviderSt
               child: Container(
                 width: 76,
                 height: 76,
-                decoration: const BoxDecoration(color: Palette.ink, shape: BoxShape.circle),
+                decoration: BoxDecoration(color: context.palette.ink, shape: BoxShape.circle),
                 alignment: Alignment.center,
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 200),
                   width: widget.recording ? 26 : 30,
                   height: widget.recording ? 26 : 30,
                   decoration: BoxDecoration(
-                    color: Palette.red,
+                    color: context.palette.red,
                     borderRadius: BorderRadius.circular(widget.recording ? 4 : 15),
                   ),
                 ),
@@ -240,14 +240,15 @@ class _TapeControlsState extends State<TapeControls> with SingleTickerProviderSt
 }
 
 class _ReelPainter extends CustomPainter {
-  const _ReelPainter();
+  const _ReelPainter(this.color);
+  final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
     final c = size.center(Offset.zero);
     final r = size.width / 2 - 1;
     final p = Paint()
-      ..color = Palette.ink
+      ..color = color
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.6;
     canvas.drawCircle(c, r, p);
@@ -263,21 +264,24 @@ class _ReelPainter extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
-/// 노래방식 진행 속도 조절: − 350 + (1분당 음절). 녹음 중에는 꺼진다.
+/// 노래방식 진행 속도 조절: − 350 + (한국어 1분당 음절, 영어 WPM). 녹음 중에는 꺼진다.
 class PaceControl extends StatelessWidget {
   const PaceControl({
     super.key,
     required this.pace,
     required this.enabled,
     required this.onChanged,
+    this.language = ScriptLanguage.ko,
   });
   final double pace;
+  final ScriptLanguage language;
   final bool enabled;
   final ValueChanged<double> onChanged;
 
   @override
   Widget build(BuildContext context) {
-    final color = enabled ? Palette.ink : Palette.faint;
+    final color = enabled ? context.palette.ink : context.palette.faint;
+    final rule = language.pace;
     Widget button(String key, IconData icon, double delta, bool can) => SizedBox(
           width: 32,
           height: 32,
@@ -293,22 +297,22 @@ class PaceControl extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const Text('속도', style: TextStyle(color: Palette.muted, fontSize: 13)),
+        Text('속도', style: TextStyle(color: context.palette.muted, fontSize: 13)),
         const SizedBox(width: 6),
         Container(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: Palette.line),
+            border: Border.all(color: context.palette.line),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              button('pace-minus', Icons.remove, -paceStep, pace > minPace),
+              button('pace-minus', Icons.remove, -rule.step, pace > rule.min),
               Text('${pace.round()}',
                   style: TextStyle(fontSize: 15, color: color, fontWeight: FontWeight.w600)),
               const SizedBox(width: 3),
-              const Text('음절/분', style: TextStyle(fontSize: 11, color: Palette.muted)),
-              button('pace-plus', Icons.add, paceStep, pace < maxPace),
+              Text(language.rateLabel, style: TextStyle(fontSize: 11, color: context.palette.muted)),
+              button('pace-plus', Icons.add, rule.step, pace < rule.max),
             ],
           ),
         ),
@@ -329,12 +333,12 @@ class CountdownBadge extends StatelessWidget {
         height: 96,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: Palette.background.withValues(alpha: 0.92),
+          color: context.palette.background.withValues(alpha: 0.92),
           shape: BoxShape.circle,
-          border: Border.all(color: Palette.red, width: 2),
+          border: Border.all(color: context.palette.red, width: 2),
         ),
         child: Text('$value',
-            style: const TextStyle(fontSize: 48, color: Palette.red, fontWeight: FontWeight.w300)),
+            style: TextStyle(fontSize: 48, color: context.palette.red, fontWeight: FontWeight.w300)),
       );
 }
 
@@ -344,7 +348,6 @@ class PaceBadge extends StatelessWidget {
   final PaceFeedback feedback;
 
   static const _fast = Color(0xFFF08C00); // 주황
-  static const _slow = Palette.blue;
 
   @override
   Widget build(BuildContext context) => AnimatedSwitcher(
@@ -352,7 +355,7 @@ class PaceBadge extends StatelessWidget {
         child: switch (feedback) {
           PaceFeedback.none => const SizedBox.shrink(key: ValueKey('pace-none')),
           PaceFeedback.fast => _pill('빨라요', Icons.fast_forward_rounded, _fast),
-          PaceFeedback.slow => _pill('느려요', Icons.slow_motion_video_rounded, _slow),
+          PaceFeedback.slow => _pill('느려요', Icons.slow_motion_video_rounded, context.palette.blue),
         },
       );
 

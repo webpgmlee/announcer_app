@@ -3,6 +3,7 @@ import 'package:app_settings/app_settings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../analysis/language.dart';
 import '../analysis/diction_score.dart';
 import '../analysis/error_stats.dart';
 import '../analysis/script_layout.dart';
@@ -23,12 +24,16 @@ class ChallengeScreen extends ConsumerStatefulWidget {
     required this.title,
     required this.body,
     required this.pace,
+    this.language = ScriptLanguage.ko,
   });
 
   final String challengeKey;
   final String title;
   final String body;
   final double pace;
+
+  /// 원고 언어. 진행·비교·속도 점수 기준이 언어를 따른다.
+  final ScriptLanguage language;
 
   @override
   ConsumerState<ChallengeScreen> createState() => _ChallengeScreenState();
@@ -49,6 +54,7 @@ class _ChallengeScreenState extends ConsumerState<ChallengeScreen> {
       script: Script(
         title: widget.title,
         body: widget.body,
+        language: widget.language,
         createdAt: DateTime.now(),
       ),
       recorder: ref.read(recorderProvider),
@@ -84,6 +90,7 @@ class _ChallengeScreenState extends ConsumerState<ChallengeScreen> {
           transcript: s.transcript ?? '',
           voiced: s.voiced ?? Duration.zero,
           targetPace: widget.pace,
+          language: widget.language,
         );
     _score = score;
     final repo = ref.read(challengeRepositoryProvider);
@@ -147,8 +154,8 @@ class _ChallengeScreenState extends ConsumerState<ChallengeScreen> {
               Row(
                 children: [
                   Text(
-                    '목표 ${widget.pace.round()}음절/분',
-                    style: const TextStyle(fontSize: 16, color: Palette.muted),
+                    '목표 ${widget.language.formatPace(widget.pace)}',
+                    style: TextStyle(fontSize: 16, color: context.palette.muted),
                   ),
                   const Spacer(),
                   OnAirBadge(active: recording),
@@ -178,6 +185,7 @@ class _ChallengeScreenState extends ConsumerState<ChallengeScreen> {
       return ChallengeResultView(
         score: score,
         targetPace: widget.pace,
+        language: widget.language,
         marks: s.marks,
         newBest: _newBest,
         message: s.message,
@@ -241,7 +249,7 @@ class _CenterMessage extends StatelessWidget {
       children: [
         if (loading) const CircularProgressIndicator(),
         const SizedBox(height: 16),
-        Text(text, style: const TextStyle(fontSize: 16, color: Palette.muted)),
+        Text(text, style: TextStyle(fontSize: 16, color: context.palette.muted)),
         if (action != null) ...[
           const SizedBox(height: 16),
           FilledButton(onPressed: onAction, child: Text(action!)),

@@ -1,84 +1,184 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
-/// 시안의 색 (스펙 3.6).
-abstract final class Palette {
-  static const background = Color(0xFFF5F3EE);
-  static const surface = Color(0xFFFBFAF7);
-  static const ink = Color(0xFF1B1B1B);
-  static const faint = Color(0xFFB3AFA8);
-  static const muted = Color(0xFF8A867F);
-  static const line = Color(0xFFDCD8D0);
-  static const red = Color(0xFFE5483B);
-  static const blue = Color(0xFF2F6BF0);
-  static const emphasis = Color(0xFFC8D5FF);
-  static const memo = Color(0xFFFDE3E1);
-  static const memoText = Color(0xFFC0392B);
-  static const okChip = Color(0xFFE3F1DF);
-  static const okChipText = Color(0xFF2E6B2A);
+/// 앱의 색. 라이트는 시안의 색(스펙 3.6), 다크는 같은 느낌을 어두운 바탕에 옮긴 것.
+/// 화면에서는 `context.palette.ink`처럼 지금 테마의 색을 꺼내 쓴다.
+@immutable
+class AppColors extends ThemeExtension<AppColors> {
+  const AppColors({
+    required this.background,
+    required this.surface,
+    required this.ink,
+    required this.onInk,
+    required this.faint,
+    required this.muted,
+    required this.line,
+    required this.unfilled,
+    required this.red,
+    required this.blue,
+    required this.emphasis,
+    required this.memo,
+    required this.memoText,
+    required this.okChip,
+    required this.okChipText,
+  });
+
+  final Color background;
+  final Color surface;
+
+  /// 글자와 진한 바탕(버튼, 선택된 칩). 다크에서는 밝은 색이 된다.
+  final Color ink;
+
+  /// [ink] 바탕 위의 글자·아이콘.
+  final Color onInk;
+  final Color faint;
+  final Color muted;
+  final Color line;
+
+  /// 노래방 진행에서 아직 읽지 않은 글자.
+  final Color unfilled;
+  final Color red;
+  final Color blue;
+  final Color emphasis;
+  final Color memo;
+  final Color memoText;
+  final Color okChip;
+  final Color okChipText;
+
+  static const light = AppColors(
+    background: Color(0xFFF5F3EE),
+    surface: Color(0xFFFBFAF7),
+    ink: Color(0xFF1B1B1B),
+    onInk: Color(0xFFFFFFFF),
+    faint: Color(0xFFB3AFA8),
+    muted: Color(0xFF8A867F),
+    line: Color(0xFFDCD8D0),
+    unfilled: Color(0xFFC9C5BE),
+    red: Color(0xFFE5483B),
+    blue: Color(0xFF2F6BF0),
+    emphasis: Color(0xFFC8D5FF),
+    memo: Color(0xFFFDE3E1),
+    memoText: Color(0xFFC0392B),
+    okChip: Color(0xFFE3F1DF),
+    okChipText: Color(0xFF2E6B2A),
+  );
+
+  static const dark = AppColors(
+    background: Color(0xFF141414),
+    surface: Color(0xFF1E1E1D),
+    ink: Color(0xFFF2F0EA),
+    onInk: Color(0xFF141414),
+    faint: Color(0xFF5F5C57),
+    muted: Color(0xFF9C988F),
+    line: Color(0xFF34322E),
+    unfilled: Color(0xFF55524D),
+    red: Color(0xFFFF5B4E),
+    blue: Color(0xFF5B8DFF),
+    emphasis: Color(0xFF2B3B6B),
+    memo: Color(0xFF4A2724),
+    memoText: Color(0xFFFF9C91),
+    okChip: Color(0xFF1F3A1E),
+    okChipText: Color(0xFF9AD596),
+  );
+
+  @override
+  AppColors copyWith() => this;
+
+  @override
+  AppColors lerp(AppColors? other, double t) {
+    if (other == null) return this;
+    Color m(Color a, Color b) => Color.lerp(a, b, t)!;
+    return AppColors(
+      background: m(background, other.background),
+      surface: m(surface, other.surface),
+      ink: m(ink, other.ink),
+      onInk: m(onInk, other.onInk),
+      faint: m(faint, other.faint),
+      muted: m(muted, other.muted),
+      line: m(line, other.line),
+      unfilled: m(unfilled, other.unfilled),
+      red: m(red, other.red),
+      blue: m(blue, other.blue),
+      emphasis: m(emphasis, other.emphasis),
+      memo: m(memo, other.memo),
+      memoText: m(memoText, other.memoText),
+      okChip: m(okChip, other.okChip),
+      okChipText: m(okChipText, other.okChipText),
+    );
+  }
 }
 
-/// 밝은 화면 하나만 쓴다 (스펙 3.6). 글꼴은 시스템 고딕을 가는 굵기로 쓴다.
-ThemeData buildTheme() {
-  final scheme = ColorScheme.fromSeed(
-    seedColor: Palette.ink,
-    brightness: Brightness.light,
-  ).copyWith(
-    primary: Palette.ink,
-    onPrimary: Colors.white,
-    surface: Palette.background,
-    onSurface: Palette.ink,
-    error: Palette.red,
-    surfaceContainerHighest: Palette.surface,
+extension AppColorsOf on BuildContext {
+  /// 지금 테마의 앱 색. 테마에 없으면(테스트용 맨 MaterialApp) 라이트 색.
+  AppColors get palette =>
+      Theme.of(this).extension<AppColors>() ?? AppColors.light;
+}
+
+/// 라이트/다크 테마. 글꼴은 시스템 고딕을 가는 굵기로 쓴다.
+ThemeData buildTheme([Brightness brightness = Brightness.light]) {
+  final p = brightness == Brightness.dark ? AppColors.dark : AppColors.light;
+  final scheme = ColorScheme.fromSeed(seedColor: p.ink, brightness: brightness)
+      .copyWith(
+        primary: p.ink,
+        onPrimary: p.onInk,
+        surface: p.background,
+        onSurface: p.ink,
+        error: p.red,
+        surfaceContainerHighest: p.surface,
+      );
+  final base = ThemeData(
+    useMaterial3: true,
+    colorScheme: scheme,
+    extensions: [p],
   );
-  final base = ThemeData(useMaterial3: true, colorScheme: scheme);
   return base.copyWith(
-    scaffoldBackgroundColor: Palette.background,
-    appBarTheme: const AppBarTheme(
-      backgroundColor: Palette.background,
-      foregroundColor: Palette.ink,
+    scaffoldBackgroundColor: p.background,
+    appBarTheme: AppBarTheme(
+      backgroundColor: p.background,
+      foregroundColor: p.ink,
       elevation: 0,
       scrolledUnderElevation: 0,
     ),
-    cardTheme: const CardThemeData(
-      color: Palette.surface,
+    cardTheme: CardThemeData(
+      color: p.surface,
       elevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.all(Radius.circular(16)),
-        side: BorderSide(color: Palette.line),
+        borderRadius: const BorderRadius.all(Radius.circular(16)),
+        side: BorderSide(color: p.line),
       ),
     ),
-    bottomSheetTheme: const BottomSheetThemeData(
-      backgroundColor: Palette.background,
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: p.background,
       shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
       showDragHandle: true,
-      dragHandleColor: Palette.line,
+      dragHandleColor: p.line,
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        backgroundColor: Palette.ink,
-        foregroundColor: Colors.white,
+        backgroundColor: p.ink,
+        foregroundColor: p.onInk,
         shape: const StadiumBorder(),
       ),
     ),
-    dividerTheme: const DividerThemeData(color: Palette.line),
-    // 선택된 칩은 검정 바탕에 흰 글씨, 나머지는 미색 바탕에 얇은 테두리.
+    dividerTheme: DividerThemeData(color: p.line),
+    // 선택된 칩은 진한 바탕에 반대색 글씨, 나머지는 미색 바탕에 얇은 테두리.
     chipTheme: ChipThemeData(
-      backgroundColor: Palette.surface,
-      selectedColor: Palette.ink,
-      side: const BorderSide(color: Palette.line),
+      backgroundColor: p.surface,
+      selectedColor: p.ink,
+      side: BorderSide(color: p.line),
       shape: const StadiumBorder(),
       // 글꼴은 앱 글자 모양을 그대로 쓰고 색만 바꾼다.
-      labelStyle: base.textTheme.labelLarge?.copyWith(color: Palette.ink),
-      secondaryLabelStyle: base.textTheme.labelLarge?.copyWith(color: Colors.white),
-      checkmarkColor: Colors.white,
+      labelStyle: base.textTheme.labelLarge?.copyWith(color: p.ink),
+      secondaryLabelStyle: base.textTheme.labelLarge?.copyWith(color: p.onInk),
+      checkmarkColor: p.onInk,
     ),
-    floatingActionButtonTheme: const FloatingActionButtonThemeData(
-      backgroundColor: Palette.ink,
-      foregroundColor: Colors.white,
-      shape: StadiumBorder(),
+    floatingActionButtonTheme: FloatingActionButtonThemeData(
+      backgroundColor: p.ink,
+      foregroundColor: p.onInk,
+      shape: const StadiumBorder(),
     ),
-    textTheme: base.textTheme.apply(bodyColor: Palette.ink, displayColor: Palette.ink),
+    textTheme: base.textTheme.apply(bodyColor: p.ink, displayColor: p.ink),
   );
 }

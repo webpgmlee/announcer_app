@@ -2,8 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../analysis/karaoke.dart';
-import '../analysis/syllables.dart';
+import '../analysis/language.dart';
 import '../data/models.dart';
 import '../data/practice_state.dart';
 import '../providers.dart';
@@ -24,8 +23,9 @@ const _levelColors = {
 /// 제목 앞의 "초급 · " 같은 난이도 말머리는 배지로 보여주므로 빼고 쓴다.
 String displayTitle(String title) => title.replaceFirst(RegExp(r'^(초급|중급|고급) · '), '');
 
-String readingTime(int syllables) {
-  final secs = (syllables * 60 / defaultPace).round();
+/// 기본 속도(한국어 350음절/분, 영어 150 WPM)로 읽을 때 걸리는 시간.
+String readingTime(int units, [ScriptLanguage language = ScriptLanguage.ko]) {
+  final secs = (units * 60 / language.pace.defaultPace).round();
   if (secs < 60) return '약 $secs초';
   final m = secs ~/ 60, s = secs % 60;
   return s == 0 ? '약 $m분' : '약 $m분 $s초';
@@ -98,7 +98,7 @@ class _ScriptBrowserState extends ConsumerState<ScriptBrowser> {
           child: ChoiceChip(
             avatar: icon == null
                 ? null
-                : Icon(icon, size: 16, color: selected == value ? Colors.white : Palette.ink),
+                : Icon(icon, size: 16, color: selected == value ? context.palette.onInk : context.palette.ink),
             label: Text(label),
             selected: selected == value,
             showCheckmark: false,
@@ -138,14 +138,14 @@ class _ScriptBrowserState extends ConsumerState<ScriptBrowser> {
               prefixIcon: const Icon(Icons.search),
               isDense: true,
               filled: true,
-              fillColor: Palette.surface,
+              fillColor: context.palette.surface,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(24),
-                borderSide: const BorderSide(color: Palette.line),
+                borderSide: BorderSide(color: context.palette.line),
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(24),
-                borderSide: const BorderSide(color: Palette.line),
+                borderSide: BorderSide(color: context.palette.line),
               ),
             ),
           ),
@@ -173,7 +173,7 @@ class _ScriptBrowserState extends ConsumerState<ScriptBrowser> {
                         : selected == _practicing
                             ? '아직 연습 중인 원고가 없어요'
                             : '이 폴더에는 원고가 없어요',
-                    style: const TextStyle(color: Palette.muted, fontSize: 16),
+                    style: TextStyle(color: context.palette.muted, fontSize: 16),
                   ),
                 )
               : ListView(
@@ -198,9 +198,9 @@ class _SectionHeader extends StatelessWidget {
         child: Row(
           children: [
             Text(_levelNames[level] ?? '기타',
-                style: const TextStyle(fontWeight: FontWeight.w600, color: Palette.muted)),
+                style: TextStyle(fontWeight: FontWeight.w600, color: context.palette.muted)),
             const SizedBox(width: 6),
-            Text('$count', style: const TextStyle(color: Palette.faint)),
+            Text('$count', style: TextStyle(color: context.palette.faint)),
             const SizedBox(width: 10),
             const Expanded(child: Divider(height: 1)),
           ],
@@ -232,8 +232,9 @@ class ScriptCard extends StatelessWidget {
     final level = script.difficulty;
     final preview = script.body.trim().split('\n').first;
     final meta = [
-      '${countSyllables(script.body)}음절',
-      readingTime(countSyllables(script.body)),
+      if (script.lang == ScriptLanguage.en) 'English',
+      '${countUnits(script.body, script.lang)}${script.lang.unitName}',
+      readingTime(countUnits(script.body, script.lang), script.lang),
       if (stat == null) '녹음 없음' else '녹음 ${stat!.count}번',
       if (practicing && stat != null) '마지막 연습 ${_day(stat!.last)}',
     ].join(' · ');
@@ -241,10 +242,10 @@ class ScriptCard extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Material(
-        color: Palette.surface,
+        color: context.palette.surface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: practicing ? Palette.red.withValues(alpha: 0.35) : Palette.line),
+          side: BorderSide(color: practicing ? context.palette.red.withValues(alpha: 0.35) : context.palette.line),
         ),
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
@@ -275,25 +276,25 @@ class ScriptCard extends StatelessWidget {
                       Text(preview,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: Palette.muted, fontSize: 14)),
+                          style: TextStyle(color: context.palette.muted, fontSize: 14)),
                       const SizedBox(height: 6),
-                      Text(meta, style: const TextStyle(color: Palette.faint, fontSize: 12)),
+                      Text(meta, style: TextStyle(color: context.palette.faint, fontSize: 12)),
                       if (folderName != null) ...[
                         const SizedBox(height: 2),
                         Row(children: [
-                          const Icon(Icons.folder_outlined, size: 13, color: Palette.faint),
+                          Icon(Icons.folder_outlined, size: 13, color: context.palette.faint),
                           const SizedBox(width: 3),
                           Text(folderName!,
-                              style: const TextStyle(color: Palette.faint, fontSize: 12)),
+                              style: TextStyle(color: context.palette.faint, fontSize: 12)),
                         ]),
                       ],
                     ],
                   ),
                 ),
                 trailing ??
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.only(right: 8),
-                      child: Icon(Icons.chevron_right, color: Palette.faint),
+                      child: Icon(Icons.chevron_right, color: context.palette.faint),
                     ),
               ],
             ),

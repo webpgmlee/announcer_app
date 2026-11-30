@@ -168,7 +168,7 @@ class _EmptyGuide extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.article_outlined, size: 64, color: Palette.ink),
+            Icon(Icons.article_outlined, size: 64, color: context.palette.ink),
             const SizedBox(height: 16),
             Text(
               '연습할 원고를 붙여넣어 주세요',

@@ -3,6 +3,7 @@ import 'package:app_settings/app_settings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../analysis/language.dart';
 import '../analysis/script_layout.dart';
 import '../data/models.dart';
 import '../practice/practice_controller.dart';
@@ -38,14 +39,14 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
     );
     _c.addListener(_onChange);
     // 저장해 둔 진행 속도를 불러온다.
-    ref.read(settingsRepositoryProvider).pace().then((p) {
+    ref.read(settingsRepositoryProvider).pace(widget.script.lang).then((p) {
       if (mounted) _c.setPace(p);
     });
   }
 
   Future<void> _changePace(double v) async {
     _c.setPace(v);
-    await ref.read(settingsRepositoryProvider).setPace(_c.pace);
+    await ref.read(settingsRepositoryProvider).setPace(_c.pace, widget.script.lang);
   }
 
   void _onChange() {
@@ -189,7 +190,7 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
         }
       });
     }
-    final offsets = syllableOffsets(d.words);
+    final offsets = progressOffsets(d.words, widget.script.lang);
     final total = offsets.last;
     final dots = [
       for (final i in d.stats.wrong.keys)
@@ -233,6 +234,7 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
           children: [
             PaceControl(
               pace: _c.pace,
+              language: widget.script.lang,
               enabled: !recording,
               onChanged: _changePace,
             ),
@@ -250,12 +252,12 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
           children: [
             Text(
               '대본 ${(s.progress * 100).round()}%',
-              style: const TextStyle(color: Palette.muted),
+              style: TextStyle(color: context.palette.muted),
             ),
             const Spacer(),
             Text(
               '남은 ${formatDuration(s.remaining)}',
-              style: const TextStyle(color: Palette.faint),
+              style: TextStyle(color: context.palette.faint),
             ),
           ],
         ),
@@ -289,7 +291,7 @@ class _Header extends StatelessWidget {
               title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 18, color: Palette.faint),
+              style: TextStyle(fontSize: 18, color: context.palette.faint),
             ),
           ],
         ),
@@ -304,14 +306,14 @@ class _Legend extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const label = TextStyle(color: Palette.muted, fontSize: 14);
-    const mark = TextStyle(color: Palette.red, fontSize: 14);
+    final label = TextStyle(color: context.palette.muted, fontSize: 14);
+    final mark = TextStyle(color: context.palette.red, fontSize: 14);
     return Wrap(
       spacing: 16,
       runSpacing: 4,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        const Text.rich(
+        Text.rich(
           TextSpan(
             children: [
               TextSpan(text: '/ ', style: mark),
@@ -319,7 +321,7 @@ class _Legend extends StatelessWidget {
             ],
           ),
         ),
-        const Text.rich(
+        Text.rich(
           TextSpan(
             children: [
               TextSpan(text: '// ', style: mark),
@@ -330,12 +332,12 @@ class _Legend extends StatelessWidget {
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(width: 20, height: 6, color: Palette.emphasis),
+            Container(width: 20, height: 6, color: context.palette.emphasis),
             const SizedBox(width: 4),
-            const Text('강조', style: label),
+            Text('강조', style: label),
           ],
         ),
-        const Text.rich(
+        Text.rich(
           TextSpan(
             children: [
               TextSpan(text: '〰 ', style: mark),

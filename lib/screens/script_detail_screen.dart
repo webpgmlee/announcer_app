@@ -2,7 +2,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../analysis/syllables.dart';
+import '../widgets/language_chip.dart';
+import '../analysis/language.dart';
 import '../data/models.dart';
 import '../data/practice_state.dart';
 import '../providers.dart';
@@ -27,14 +28,14 @@ class ScriptDetailScreen extends ConsumerWidget {
     final folder = folders.where((f) => f.id == s.folderId).firstOrNull;
     final stat = (ref.watch(practiceStatsProvider).value ?? const {})[s.id];
     final practicing = isPracticing(s, stat);
-    final syllables = countSyllables(s.body);
+    final units = countUnits(s.body, s.lang);
 
     Widget info(IconData icon, String text) => Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 16, color: Palette.muted),
+        Icon(icon, size: 16, color: context.palette.muted),
         const SizedBox(width: 4),
-        Text(text, style: const TextStyle(color: Palette.muted)),
+        Text(text, style: TextStyle(color: context.palette.muted)),
       ],
     );
 
@@ -57,9 +58,16 @@ class ScriptDetailScreen extends ConsumerWidget {
                 label: Text(folder?.name ?? '폴더 없음'),
                 visualDensity: VisualDensity.compact,
               ),
+              LanguageChip(
+                value: s.lang,
+                onChanged: (l) async {
+                  await ref.read(scriptRepositoryProvider).setLanguage(s.id!, l);
+                  refreshLists(ref);
+                },
+              ),
               if (practicing)
-                const Chip(
-                  avatar: Icon(Icons.mic_none, size: 16, color: Palette.red),
+                Chip(
+                  avatar: Icon(Icons.mic_none, size: 16, color: context.palette.red),
                   label: Text('연습 중'),
                   visualDensity: VisualDensity.compact,
                 ),
@@ -70,8 +78,8 @@ class ScriptDetailScreen extends ConsumerWidget {
             spacing: 16,
             runSpacing: 4,
             children: [
-              info(Icons.text_fields, '$syllables음절'),
-              info(Icons.timer_outlined, readingTime(syllables)),
+              info(Icons.text_fields, '$units${s.lang.unitName}'),
+              info(Icons.timer_outlined, readingTime(units, s.lang)),
               info(
                 Icons.graphic_eq,
                 stat == null ? '녹음 없음' : '녹음 ${stat.count}번',
@@ -82,9 +90,9 @@ class ScriptDetailScreen extends ConsumerWidget {
           Container(
             padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
-              color: Palette.surface,
+              color: context.palette.surface,
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: Palette.line),
+              border: Border.all(color: context.palette.line),
             ),
             child: Text(
               keepWords(s.body),

@@ -1,3 +1,5 @@
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart' show ThemeMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'analysis/diction_score.dart';
@@ -17,33 +19,45 @@ import 'speech/transcriber.dart';
 import 'speech/whisper_transcriber.dart';
 
 /// main()에서 DB를 연 뒤 ProviderScope overrides로 넣는다.
-final scriptRepositoryProvider =
-    Provider<ScriptRepository>((ref) => throw UnimplementedError());
-final sessionRepositoryProvider =
-    Provider<SessionRepository>((ref) => throw UnimplementedError());
-final memoRepositoryProvider =
-    Provider<MemoRepository>((ref) => throw UnimplementedError());
-final folderRepositoryProvider =
-    Provider<FolderRepository>((ref) => throw UnimplementedError());
-final settingsRepositoryProvider =
-    Provider<SettingsRepository>((ref) => throw UnimplementedError());
+final scriptRepositoryProvider = Provider<ScriptRepository>(
+  (ref) => throw UnimplementedError(),
+);
+final sessionRepositoryProvider = Provider<SessionRepository>(
+  (ref) => throw UnimplementedError(),
+);
+final memoRepositoryProvider = Provider<MemoRepository>(
+  (ref) => throw UnimplementedError(),
+);
+final folderRepositoryProvider = Provider<FolderRepository>(
+  (ref) => throw UnimplementedError(),
+);
+final settingsRepositoryProvider = Provider<SettingsRepository>(
+  (ref) => throw UnimplementedError(),
+);
 
 final scriptsProvider = FutureProvider<List<Script>>(
-    (ref) => ref.watch(scriptRepositoryProvider).all());
+  (ref) => ref.watch(scriptRepositoryProvider).all(),
+);
 final foldersProvider = FutureProvider<List<Folder>>(
-    (ref) => ref.watch(folderRepositoryProvider).all());
+  (ref) => ref.watch(folderRepositoryProvider).all(),
+);
 
 /// 모든 원고의 녹음 기록 (녹음관리).
 final allSessionsProvider = FutureProvider<List<PracticeSession>>(
-    (ref) => ref.watch(sessionRepositoryProvider).all());
+  (ref) => ref.watch(sessionRepositoryProvider).all(),
+);
 
 /// 원고별 녹음 횟수와 마지막 연습 시각 (연습 중 판단, 카드 표시).
 final practiceStatsProvider = FutureProvider<Map<int, PracticeStat>>(
-    (ref) => ref.watch(sessionRepositoryProvider).practiceStats());
+  (ref) => ref.watch(sessionRepositoryProvider).practiceStats(),
+);
 
 /// 원고 하나의 녹음 기록 (원고 조회의 녹음 횟수 등).
-final sessionsForScriptProvider = FutureProvider.family<List<PracticeSession>, int>(
-    (ref, scriptId) => ref.watch(sessionRepositoryProvider).forScript(scriptId));
+final sessionsForScriptProvider =
+    FutureProvider.family<List<PracticeSession>, int>(
+      (ref, scriptId) =>
+          ref.watch(sessionRepositoryProvider).forScript(scriptId),
+    );
 
 /// 원고·녹음이 바뀐 뒤 목록들을 다시 읽게 한다.
 void refreshLists(WidgetRef ref) {
@@ -68,11 +82,15 @@ class ScriptDetails {
   final WordErrorStats stats;
 }
 
-final scriptDetailsProvider =
-    FutureProvider.family<ScriptDetails, Script>((ref, script) async {
+final scriptDetailsProvider = FutureProvider.family<ScriptDetails, Script>((
+  ref,
+  script,
+) async {
   final pauses = await ref.watch(scriptRepositoryProvider).pauses(script);
   final memos = await ref.watch(memoRepositoryProvider).forScript(script.id!);
-  final sessions = await ref.watch(sessionRepositoryProvider).forScript(script.id!);
+  final sessions = await ref
+      .watch(sessionRepositoryProvider)
+      .forScript(script.id!);
   return ScriptDetails(
     words: scriptWords(script.body),
     pauses: pauses,
@@ -81,15 +99,50 @@ final scriptDetailsProvider =
   );
 });
 
-final recorderProvider =
-    Provider<Recorder>((ref) => StreamRecorder(RecordPcmSource()));
-final transcriberProvider = Provider<Transcriber>((ref) => WhisperTranscriber());
-final playerFactoryProvider =
-    Provider<Player Function()>((ref) => JustAudioPlayer.new);
+final recorderProvider = Provider<Recorder>(
+  (ref) => StreamRecorder(RecordPcmSource()),
+);
+final transcriberProvider = Provider<Transcriber>(
+  (ref) => WhisperTranscriber(),
+);
+final playerFactoryProvider = Provider<Player Function()>(
+  (ref) => JustAudioPlayer.new,
+);
 
 /// 퍼펙트딕션: 도전 기록, 도전마다 최고 점수·별, 점수 계산기(나중에 클라우드 평가로 바꿔 끼움).
-final challengeRepositoryProvider =
-    Provider<ChallengeRepository>((ref) => throw UnimplementedError());
+final challengeRepositoryProvider = Provider<ChallengeRepository>(
+  (ref) => throw UnimplementedError(),
+);
 final challengeBestProvider = FutureProvider<Map<String, ChallengeBest>>(
-    (ref) => ref.watch(challengeRepositoryProvider).best());
-final dictionScorerProvider = Provider<DictionScorer>((ref) => const OnDeviceDictionScorer());
+  (ref) => ref.watch(challengeRepositoryProvider).best(),
+);
+final dictionScorerProvider = Provider<DictionScorer>(
+  (ref) => const OnDeviceDictionScorer(),
+);
+
+/// main()에서 미리 읽어 둔 화면 테마 (첫 화면이 다른 색으로 깜빡이지 않게).
+/// 넣지 않으면(테스트 등) 기기 설정으로 시작한 뒤 저장된 값을 읽어 온다.
+final initialThemeModeProvider = Provider<ThemeMode?>((ref) => null);
+
+/// 화면 테마: 기기 설정 / 라이트 / 다크.
+final themeModeProvider = NotifierProvider<ThemeModeNotifier, ThemeMode>(
+  ThemeModeNotifier.new,
+);
+
+class ThemeModeNotifier extends Notifier<ThemeMode> {
+  @override
+  ThemeMode build() {
+    final initial = ref.watch(initialThemeModeProvider);
+    if (initial != null) return initial;
+    Future.microtask(() async {
+      final saved = await ref.read(settingsRepositoryProvider).themeMode();
+      if (ref.mounted) state = saved;
+    });
+    return ThemeMode.system;
+  }
+
+  Future<void> set(ThemeMode mode) async {
+    state = mode;
+    await ref.read(settingsRepositoryProvider).setThemeMode(mode);
+  }
+}

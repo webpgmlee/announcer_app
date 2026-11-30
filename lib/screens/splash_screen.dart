@@ -90,7 +90,7 @@ class _SplashScreenState extends State<SplashScreen>
       behavior: HitTestBehavior.opaque,
       onTap: _goNext,
       child: Scaffold(
-        backgroundColor: Palette.background,
+        backgroundColor: context.palette.background,
         body: Center(
           child: FadeTransition(
             opacity: still ? kAlwaysCompleteAnimation : _opacity,
@@ -106,13 +106,13 @@ class _SplashScreenState extends State<SplashScreen>
                     height: 180,
                   ),
                   const SizedBox(height: 8),
-                  const Text(
+                  Text(
                     'My Diction',
                     style: TextStyle(
                       fontSize: 34,
                       fontWeight: FontWeight.w300,
                       letterSpacing: 1.5,
-                      color: Palette.ink,
+                      color: context.palette.ink,
                     ),
                   ),
                 ],

@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../analysis/language.dart';
 import '../data/models.dart';
 import '../providers.dart';
 import '../theme.dart';
@@ -60,10 +61,10 @@ class _RecordingsScreenState extends ConsumerState<RecordingsScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('녹음관리')),
       body: switch (sessions) {
-        AsyncData() when visible!.isEmpty => const Center(
+        AsyncData() when visible!.isEmpty => Center(
           child: Text(
             '아직 연습 기록이 없어요',
-            style: TextStyle(fontSize: 16, color: Palette.muted),
+            style: TextStyle(fontSize: 16, color: context.palette.muted),
           ),
         ),
         AsyncData() => ListView.separated(
@@ -95,7 +96,7 @@ class _RecordingsScreenState extends ConsumerState<RecordingsScreen> {
                 ),
                 subtitle: Text(
                   '${formatDateTime(s.createdAt)} · '
-                  '${formatDuration(s.elapsed)} · 1분당 ${s.syllablesPerMinute.round()}음절',
+                  '${formatDuration(s.elapsed)} · ${script.lang == ScriptLanguage.en ? '${s.syllablesPerMinute.round()} WPM' : '1분당 ${s.syllablesPerMinute.round()}음절'}',
                 ),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.of(context).push(

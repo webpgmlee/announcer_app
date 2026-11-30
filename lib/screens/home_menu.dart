@@ -2,6 +2,8 @@
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
+import '../widgets/diction_wave.dart';
+import '../widgets/theme_sheet.dart';
 import 'perfect_diction_screen.dart';
 import 'practice_pick_screen.dart';
 import 'recordings_screen.dart';
@@ -44,27 +46,23 @@ class HomeMenu extends StatelessWidget {
       ),
     ];
 
+    // 가로 화면처럼 높이가 낮으면 로고를 한 줄로 줄여 메뉴 카드에 자리를 준다.
+    final compact = MediaQuery.sizeOf(context).height < 600;
+
     return Scaffold(
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 32, 20, 20),
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'My Diction',
-                style: TextStyle(
-                  fontSize: 34,
-                  fontWeight: FontWeight.w300,
-                  letterSpacing: 1,
-                ),
+              Stack(
+                children: [
+                  DictionWaveBanner(compact: compact),
+                  const Positioned(top: -8, right: -8, child: ThemeButton()),
+                ],
               ),
-              const SizedBox(height: 4),
-              const Text(
-                '오늘도 또렷하게, 온에어.',
-                style: TextStyle(color: Palette.muted),
-              ),
-              const SizedBox(height: 28),
+              SizedBox(height: compact ? 14 : 20),
               Expanded(
                 // 카드 두 줄이 화면 높이 안에 모두 들어가도록 비율을 맞춘다 (가로 화면 포함).
                 child: LayoutBuilder(
@@ -105,10 +103,10 @@ class _MenuCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-    color: Palette.surface,
+    color: context.palette.surface,
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(20),
-      side: const BorderSide(color: Palette.line),
+      side: BorderSide(color: context.palette.line),
     ),
     child: InkWell(
       borderRadius: BorderRadius.circular(20),
@@ -122,13 +120,10 @@ class _MenuCard extends StatelessWidget {
               width: 44,
               height: 44,
               decoration: BoxDecoration(
-                color: Palette.ink,
+                color: context.palette.ink,
                 shape: BoxShape.circle,
               ),
-              child: Icon(
-                icon,
-                color: Palette.background,
-              ),
+              child: Icon(icon, color: context.palette.background),
             ),
             const Spacer(),
             Text(
@@ -136,16 +131,13 @@ class _MenuCard extends StatelessWidget {
               style: TextStyle(
                 fontSize: 19,
                 fontWeight: FontWeight.w600,
-                color: Palette.ink,
+                color: context.palette.ink,
               ),
             ),
             const SizedBox(height: 4),
             Text(
               description,
-              style: TextStyle(
-                fontSize: 13,
-                color: Palette.muted,
-              ),
+              style: TextStyle(fontSize: 13, color: context.palette.muted),
             ),
           ],
         ),

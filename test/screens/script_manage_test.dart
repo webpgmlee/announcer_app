@@ -1,4 +1,5 @@
 import 'package:announcer_app/analysis/pitch.dart';
+import 'package:announcer_app/analysis/language.dart';
 import 'package:announcer_app/data/models.dart';
 import 'package:announcer_app/widgets/script_browser.dart';
 // ignore: deprecated_member_use
@@ -225,5 +226,61 @@ void main() {
     expect(find.descendant(of: tile('경제'), matching: find.byTooltip('폴더 지우기')), findsNothing);
     expect(find.descendant(of: tile('내 폴더'), matching: find.byTooltip('이름 바꾸기')), findsOneWidget);
     expect(find.descendant(of: tile('내 폴더'), matching: find.byTooltip('폴더 지우기')), findsOneWidget);
+  });
+
+  group('원고 언어', () {
+    testWidgets('추가: 영어 본문이면 자동으로 English, 단어 수를 보여주고 영어로 저장한다', (tester) async {
+      await openManage(tester);
+      await tester.tap(find.text('원고 붙여넣기'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('body')), 'Good evening, everyone.');
+      await tester.pump();
+      expect(find.text('English (자동)'), findsOneWidget);
+      expect(find.text('3단어'), findsOneWidget);
+      await tester.enterText(find.byKey(const Key('body')), '안녕하십니까.');
+      await tester.pump();
+      expect(find.text('한국어 (자동)'), findsOneWidget);
+      expect(find.text('6음절'), findsOneWidget);
+      await tester.enterText(find.byKey(const Key('body')), 'Good evening, everyone.');
+      await tester.tap(find.byKey(const Key('save')));
+      await tester.pumpAndSettle();
+      expect((await store.scripts.all()).single.language, ScriptLanguage.en);
+    });
+
+    testWidgets('추가: 자동으로 정한 언어를 직접 바꿀 수 있다', (tester) async {
+      await openManage(tester);
+      await tester.tap(find.text('원고 붙여넣기'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('body')), 'OK, KBS 뉴스');
+      await tester.pump();
+      expect(find.text('English (자동)'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('language-chip')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.textContaining('한국어 · ').last);
+      await tester.pumpAndSettle();
+      expect(find.text('한국어'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('save')));
+      await tester.pumpAndSettle();
+      expect((await store.scripts.all()).single.language, ScriptLanguage.ko);
+    });
+
+    testWidgets('조회: 영어 원고는 단어 수를 보여주고, 언어를 바꾸면 저장된다', (tester) async {
+      await store.scripts.add(Script(
+          title: 'Evening news', body: 'Good evening, everyone. It is 25 degrees.', createdAt: DateTime(2026)));
+      await openManage(tester);
+      await tester.tap(find.text('전체'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('English · 8단어'), findsOneWidget);
+      await tester.tap(find.text('Evening news'));
+      await tester.pumpAndSettle();
+      expect(find.text('8단어'), findsOneWidget);
+      expect(find.text('English'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('language-chip')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.textContaining('한국어 · ').last);
+      await tester.pumpAndSettle();
+      expect((await store.scripts.all()).single.language, ScriptLanguage.ko);
+      expect(find.text('한국어'), findsOneWidget);
+    });
   });
 }

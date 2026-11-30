@@ -1,4 +1,5 @@
 import 'package:announcer_app/analysis/karaoke.dart';
+import 'package:announcer_app/analysis/language.dart';
 import 'package:announcer_app/analysis/script_layout.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -84,5 +85,27 @@ void main() {
     final symbols = KaraokeTimeline(const ['…', '—'], const {}, 350);
     expect(symbols.total, Duration.zero);
     expect(symbols.at(Duration.zero).done, isTrue);
+  });
+
+  test('영어: 전체를 단어 수 ÷ WPM 시간에 읽고, 긴 단어에 시간을 더 준다', () {
+    // 4단어(good, evening, international, news) · 120 WPM → 2초, 음절 1+3+5+1 = 10
+    final en = KaraokeTimeline(
+      const ['Good', 'evening,', 'international', 'news.'],
+      const {},
+      120,
+      language: ScriptLanguage.en,
+    );
+    expect(en.total, secs(2));
+    // good(1음절)은 0.2초, evening(3음절)은 0.6초 동안 채운다.
+    expect(en.at(secs(0.1)).word, 0);
+    expect(en.at(secs(0.3)).word, 1);
+    expect(en.at(secs(0.79)).word, 1);
+    expect(en.at(secs(0.81)).word, 2);
+    expect(en.at(secs(2)).done, isTrue);
+  });
+
+  test('영어: WPM은 80~250으로 맞춘다', () {
+    final fast = KaraokeTimeline(const ['one', 'two'], const {}, 1000, language: ScriptLanguage.en);
+    expect(fast.total, secs(2 * 60 / 250));
   });
 }

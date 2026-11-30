@@ -5,6 +5,7 @@ import 'dart:io';
 
 import 'package:announcer_app/analysis/compare.dart';
 import 'package:announcer_app/analysis/diction_score.dart';
+import 'package:announcer_app/analysis/language.dart';
 import 'package:announcer_app/analysis/pitch.dart';
 import 'package:announcer_app/data/challenge_repository.dart';
 import 'package:announcer_app/data/default_scripts.dart';
@@ -14,6 +15,7 @@ import 'package:announcer_app/data/twisters.dart';
 import 'package:announcer_app/screens/challenge_result_view.dart';
 import 'package:announcer_app/screens/challenge_screen.dart';
 import 'package:announcer_app/screens/folder_manage_screen.dart';
+import 'package:announcer_app/screens/home_menu.dart';
 import 'package:announcer_app/screens/perfect_diction_screen.dart';
 import 'package:announcer_app/screens/script_detail_screen.dart';
 import 'package:announcer_app/screens/script_manage_screen.dart';
@@ -73,7 +75,7 @@ void main() {
   tearDown(() => store.close());
 
   Future<void> shoot(WidgetTester tester, Widget screen, String name,
-      {Future<void> Function()? before}) async {
+      {Future<void> Function()? before, bool dark = false}) async {
     tester.view.physicalSize = const Size(1170, 2532);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
@@ -83,7 +85,7 @@ void main() {
         key: const ValueKey('shot'),
         child: MaterialApp(
           debugShowCheckedModeBanner: false,
-          theme: buildTheme(),
+          theme: buildTheme(dark ? Brightness.dark : Brightness.light),
           home: screen,
         ),
       ),
@@ -170,5 +172,50 @@ void main() {
   testWidgets('8 폴더 관리 (기본 폴더 잠금)', (tester) async {
     await store.folders.add('내 연습 원고');
     await shoot(tester, const FolderManageScreen(), '8_folders');
+  });
+
+  testWidgets('0 메인 메뉴', (tester) async {
+    await shoot(tester, const HomeMenu(), '0_home');
+  });
+
+  testWidgets('9 다크 - 메인 메뉴', (tester) async {
+    await shoot(tester, const HomeMenu(), '9a_dark_home', dark: true);
+  });
+
+  testWidgets('9 다크 - 원고관리', (tester) async {
+    await shoot(tester, const ScriptManageScreen(), '9b_dark_manage', dark: true);
+  });
+
+  testWidgets('9 다크 - 도전 화면', (tester) async {
+    final t = twisters.first;
+    await shoot(
+        tester,
+        ChallengeScreen(
+            challengeKey: twisterKey(t.id), title: t.title, body: t.body, pace: stagePace(1)),
+        '9c_dark_challenge',
+        dark: true);
+  });
+
+  testWidgets('9 다크 - 테마 선택', (tester) async {
+    await shoot(tester, const HomeMenu(), '9d_dark_sheet', dark: true, before: () async {
+      await tester.tap(find.byTooltip('화면 테마'));
+    });
+  });
+
+  const enBody = 'Good evening, everyone. Heavy rain is expected across the region tonight, '
+      'with up to 120 millimeters in some areas.';
+
+  testWidgets('10 영어 원고 조회', (tester) async {
+    await store.scripts.add(Script(title: 'Evening weather', body: enBody, createdAt: DateTime(2026)));
+    final s = (await store.scripts.all()).firstWhere((x) => x.title == 'Evening weather');
+    await shoot(tester, ScriptDetailScreen(script: s), '10a_en_detail');
+  });
+
+  testWidgets('10 영어 도전 화면', (tester) async {
+    await shoot(
+        tester,
+        const ChallengeScreen(
+            challengeKey: 'script:en', title: 'Evening weather', body: enBody, pace: 150, language: ScriptLanguage.en),
+        '10b_en_challenge');
   });
 }

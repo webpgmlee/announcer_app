@@ -45,9 +45,9 @@ class _PracticePickScreenState extends ConsumerState<PracticePickScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text(
+              Text(
                 '연습할 원고가 없어요',
-                style: TextStyle(fontSize: 18, color: Palette.muted),
+                style: TextStyle(fontSize: 18, color: context.palette.muted),
               ),
               const SizedBox(height: 16),
               FilledButton(
@@ -63,9 +63,9 @@ class _PracticePickScreenState extends ConsumerState<PracticePickScreen> {
         ),
         AsyncData() => ScriptBrowser(
           onOpen: (s) => openRecordPage(context, ref, s),
-          trailing: (_, _) => const Padding(
+          trailing: (_, _) => Padding(
             padding: EdgeInsets.only(right: 10),
-            child: Icon(Icons.mic_none, color: Palette.muted),
+            child: Icon(Icons.mic_none, color: context.palette.muted),
           ),
         ),
         AsyncError() => const Center(child: Text('원고를 불러오지 못했어요')),

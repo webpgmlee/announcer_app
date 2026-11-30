@@ -67,7 +67,7 @@ class _MemoSheetState extends State<_MemoSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('길게 눌러 메모', style: TextStyle(color: Palette.faint, fontSize: 14)),
+          Text('길게 눌러 메모', style: TextStyle(color: context.palette.faint, fontSize: 14)),
           const SizedBox(height: 4),
           Text(widget.word, style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w300)),
           const SizedBox(height: 16),
@@ -87,12 +87,12 @@ class _MemoSheetState extends State<_MemoSheet> {
           TextField(
             controller: _text,
             autofocus: widget.memo == null,
-            cursorColor: Palette.red,
+            cursorColor: context.palette.red,
             style: const TextStyle(fontSize: 18),
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               hintText: '예: 받침 또렷하게',
-              enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: Palette.line)),
-              focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: Palette.ink)),
+              enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: context.palette.line)),
+              focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: context.palette.ink)),
             ),
           ),
           const SizedBox(height: 20),
@@ -100,7 +100,7 @@ class _MemoSheetState extends State<_MemoSheet> {
             children: [
               if (widget.recognized > 0)
                 Text('녹음 ${widget.recognized}번 중 ${widget.wrong}번 틀림',
-                    style: const TextStyle(color: Palette.muted)),
+                    style: TextStyle(color: context.palette.muted)),
               const Spacer(),
               FilledButton(
                 style: FilledButton.styleFrom(minimumSize: const Size(96, 48)),
@@ -128,13 +128,13 @@ class _KindChip extends StatelessWidget {
           duration: const Duration(milliseconds: 150),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
           decoration: BoxDecoration(
-            color: selected ? Palette.memo : Colors.transparent,
+            color: selected ? context.palette.memo : Colors.transparent,
             borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: selected ? Palette.red : Palette.line, width: 1.4),
+            border: Border.all(color: selected ? context.palette.red : context.palette.line, width: 1.4),
           ),
           child: Text(label,
               style: TextStyle(
-                  fontSize: 16, color: selected ? Palette.memoText : Palette.muted)),
+                  fontSize: 16, color: selected ? context.palette.memoText : context.palette.muted)),
         ),
       );
 }

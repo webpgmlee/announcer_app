@@ -4,6 +4,7 @@ import 'dart:isolate';
 
 import 'package:flutter/foundation.dart';
 
+import '../analysis/language.dart';
 import '../analysis/compare.dart';
 import '../analysis/intonation.dart';
 import '../analysis/karaoke.dart';
@@ -11,7 +12,6 @@ import '../analysis/live_metrics.dart';
 import '../analysis/pitch.dart';
 import '../analysis/script_layout.dart';
 import '../analysis/syllable_rate.dart';
-import '../analysis/syllables.dart';
 import '../audio/recorder.dart';
 import '../audio/wav.dart';
 import '../data/models.dart';
@@ -155,15 +155,26 @@ class PracticeController extends ChangeNotifier {
     required this._recorder,
     required this._transcriber,
     required this._sessions,
-    double pace = defaultPace,
+    double? pace,
     this.keepRecording = true,
     DateTime Function()? now,
-  })  : _pace = clampPace(pace),
+  })  : _pace = script.lang.pace.clamp(pace ?? script.lang.pace.defaultPace),
         _now = now ?? DateTime.now,
         _words = scriptWords(script.body) {
     _pauses = autoPauses(_words);
-    _state = PracticeState(remaining: KaraokeTimeline(_words, _pauses, _pace).total);
+    _state = PracticeState(remaining: _newTimeline().total);
+    // 소리로 짐작한 음절 빠르기를 원고 단위로 바꾸는 비율 (영어: 단어 수 ÷ 짐작 음절 수).
+    if (script.lang == ScriptLanguage.en) {
+      final syllables = progressOffsets(_words, ScriptLanguage.en).last;
+      final words = countUnits(script.body, ScriptLanguage.en);
+      _rateScale = syllables == 0 ? 1 : words / syllables;
+    }
   }
+
+  double _rateScale = 1;
+
+  KaraokeTimeline _newTimeline() =>
+      KaraokeTimeline(_words, _pauses, _pace, language: script.lang);
 
   final Script script;
 
@@ -185,13 +196,13 @@ class PracticeController extends ChangeNotifier {
 
   double _pace;
 
-  /// 노래방식 진행 속도 (1분당 음절).
+  /// 노래방식 진행 속도 (한국어: 1분당 음절, 영어: WPM).
   double get pace => _pace;
 
-  /// 녹음 전에만 바꿀 수 있다. 범위(200~500, 10 단위)로 맞춘다.
+  /// 녹음 전에만 바꿀 수 있다. 원고 언어의 범위로 맞춘다 (한국어 200~500, 영어 80~250).
   void setPace(double v) {
     if (_state.phase == PracticePhase.recording) return;
-    _pace = clampPace(v);
+    _pace = script.lang.pace.clamp(v);
     if (_state.phase != PracticePhase.result) _idleState();
   }
 
@@ -202,7 +213,7 @@ class PracticeController extends ChangeNotifier {
   _LivePitch _live = _LivePitch();
   Future<void>? _finishing;
   bool _disposed = false;
-  late KaraokeTimeline _timeline = KaraokeTimeline(_words, _pauses, _pace);
+  late KaraokeTimeline _timeline = _newTimeline();
   bool _autoStopped = false;
   Duration _lastVoice = Duration.zero;
   SyllableRateMeter _rate = SyllableRateMeter();
@@ -224,14 +235,14 @@ class PracticeController extends ChangeNotifier {
 
   /// 녹음 전 화면: 원고 처음, 남은 시간은 전체 진행 시간.
   void _idleState() {
-    final t = KaraokeTimeline(_words, _pauses, _pace);
+    final t = _newTimeline();
     _set(PracticeState(remaining: t.total));
   }
 
   Future<void> start() async {
     if (_state.phase == PracticePhase.recording) return;
     _live = _LivePitch();
-    _timeline = KaraokeTimeline(_words, _pauses, _pace);
+    _timeline = _newTimeline();
     _autoStopped = false;
     _lastVoice = Duration.zero;
     _rate = SyllableRateMeter();
@@ -259,7 +270,8 @@ class PracticeController extends ChangeNotifier {
     final now = _clock - countdownLength;
     if (now >= Duration.zero) {
       _rate.add(frame);
-      _feedback = _advisor.update(now, _rate.spm);
+      final spm = _rate.spm;
+      _feedback = _advisor.update(now, spm == null ? null : spm * _rateScale);
     }
     _publish();
     if (dbfs(frame) > _voiceDb) _lastVoice = _clock;
@@ -373,7 +385,7 @@ class PracticeController extends ChangeNotifier {
       scriptId: script.id ?? -1,
       audioPath: r.wavPath,
       elapsed: elapsed,
-      syllablesPerMinute: syllablesPerMinute(countSyllables(script.body), elapsed),
+      syllablesPerMinute: unitsPerMinute(script.body, script.lang, elapsed),
       pitch: pitch,
       createdAt: _now(),
     );
@@ -404,8 +416,9 @@ class PracticeController extends ChangeNotifier {
       final t = await _transcriber.transcribe(
         session.audioPath,
         onProgress: (v) => _set(_state.copyWith(transcribeProgress: v)),
+        language: script.lang.code,
       );
-      final marks = compareToScript(script.body, t.text);
+      final marks = compareToScript(script.body, t.text, language: script.lang);
       if (keepRecording) {
         await _sessions.updateMarks(session.id!, marks, transcript: t.text);
       }

@@ -1,6 +1,7 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
+import '../analysis/language.dart';
 import '../analysis/compare.dart';
 import '../analysis/diction_score.dart';
 import '../theme.dart';
@@ -18,10 +19,14 @@ class ChallengeResultView extends StatelessWidget {
     this.marks,
     this.newBest = false,
     this.message,
+    this.language = ScriptLanguage.ko,
   });
 
   final DictionScore score;
   final double targetPace;
+
+  /// 원고 언어 (빠르기 단위: 한국어 음절/분, 영어 WPM).
+  final ScriptLanguage language;
   final List<WordMark>? marks;
   final bool newBest;
   final String? message;
@@ -44,7 +49,7 @@ class ChallengeResultView extends StatelessWidget {
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: Palette.red,
+                    color: context.palette.red,
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: const Text(
@@ -70,7 +75,7 @@ class ChallengeResultView extends StatelessWidget {
                   ),
                 ),
               ),
-              const Text('딕션 점수', style: TextStyle(color: Palette.muted)),
+              Text('딕션 점수', style: TextStyle(color: context.palette.muted)),
               const SizedBox(height: 10),
               Row(
                 mainAxisSize: MainAxisSize.min,
@@ -83,7 +88,7 @@ class ChallengeResultView extends StatelessWidget {
                       size: 40,
                       color: i < score.stars
                           ? const Color(0xFFF2B300)
-                          : Palette.line,
+                          : context.palette.line,
                     ),
                 ],
               ),
@@ -114,7 +119,7 @@ class ChallengeResultView extends StatelessWidget {
         _Row(
           label: '속도',
           value: Text(
-            '${score.measuredPace.round()}음절/분 (목표 ${targetPace.round()})',
+            '${language.formatPace(score.measuredPace)} (목표 ${targetPace.round()})',
             style: const TextStyle(fontSize: 15),
           ),
           fill: score.speed / 100,
@@ -157,7 +162,7 @@ class _Row extends StatelessWidget {
     children: [
       Row(
         children: [
-          Text(label, style: const TextStyle(color: Palette.muted)),
+          Text(label, style: TextStyle(color: context.palette.muted)),
           const Spacer(),
           value,
         ],
@@ -168,8 +173,8 @@ class _Row extends StatelessWidget {
         child: LinearProgressIndicator(
           value: fill.clamp(0.0, 1.0),
           minHeight: 8,
-          color: Palette.ink,
-          backgroundColor: Palette.line,
+          color: context.palette.ink,
+          backgroundColor: context.palette.line,
         ),
       ),
     ],

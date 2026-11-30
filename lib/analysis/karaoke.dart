@@ -1,3 +1,4 @@
+import 'language.dart';
 import 'script_layout.dart';
 
 /// 기본 속도: 1분당 350음절 (방송 뉴스 낭독 보통 330~370).
@@ -61,12 +62,19 @@ class KaraokeFrame {
 }
 
 /// 정해진 속도로 원고를 채워 가는 시간표.
-/// 어절마다 (읽는 소리 음절 수 × 60 ÷ 속도)초 동안 채우고, 표시가 있으면 그만큼 쉰다.
+/// 한국어: 어절마다 (읽는 소리 음절 수 × 60 ÷ 속도)초 동안 채운다.
+/// 영어: 원고 전체를 (단어 수 × 60 ÷ WPM)초에 읽도록 하고, 단어마다 짐작한 음절 수만큼 나눠 준다.
+/// 끊어 읽기 표시가 있으면 그만큼 쉰다.
 class KaraokeTimeline {
-  KaraokeTimeline(List<String> words, Map<int, Pause> pauses, double pace)
-      : _offsets = syllableOffsets(words),
+  KaraokeTimeline(
+    List<String> words,
+    Map<int, Pause> pauses,
+    double pace, {
+    ScriptLanguage language = ScriptLanguage.ko,
+  })
+      : _offsets = progressOffsets(words, language),
         _sentences = sentencesOf(words.length, pauses) {
-    final perUnit = Duration(microseconds: (60e6 / clampPace(pace)).round());
+    final perUnit = _perUnit(words, pace, language);
     var t = Duration.zero;
     for (var i = 0; i < words.length; i++) {
       final units = _offsets[i + 1] - _offsets[i];
@@ -81,6 +89,18 @@ class KaraokeTimeline {
     }
     // 음절이 하나도 없으면(빈 원고, 기호만) 쉴 것도 없다.
     total = _offsets.last == 0 ? Duration.zero : t;
+  }
+
+  /// 진행 단위 하나에 쓰는 시간.
+  static Duration _perUnit(List<String> words, double pace, ScriptLanguage language) {
+    if (language == ScriptLanguage.ko) {
+      return Duration(microseconds: (60e6 / clampPace(pace)).round());
+    }
+    final wpm = language.pace.clamp(pace);
+    final wordCount = words.fold(0, (a, w) => a + englishTokens(w).length);
+    final units = progressOffsets(words, language).last;
+    if (units == 0) return Duration.zero;
+    return Duration(microseconds: (wordCount * 60e6 / wpm / units).round());
   }
 
   final List<int> _offsets;

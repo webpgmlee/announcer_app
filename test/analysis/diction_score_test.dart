@@ -1,4 +1,5 @@
 import 'package:announcer_app/analysis/diction_score.dart';
+import 'package:announcer_app/analysis/language.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -62,5 +63,49 @@ void main() {
     final s = scorer.score(
         script: script, transcript: '오늘 날씨는 맑겠습니다', voiced: at(300, 14), targetPace: 300);
     expect(s.accuracy, lessThan(20));
+  });
+
+  group('영어 원고', () {
+    const script = 'Good evening, everyone. It is 25 degrees.';
+    // 단어 8개 (good evening everyone it is twenty five degrees)
+    Duration atWpm(double wpm) => Duration(microseconds: (8 * 60e6 / wpm).round());
+
+    test('정확도는 단어 단위, 속도는 WPM', () {
+      final s = scorer.score(
+        script: script,
+        transcript: 'good evening everyone it is twenty five degrees',
+        voiced: atWpm(150),
+        targetPace: 150,
+        language: ScriptLanguage.en,
+      );
+      expect(s.accuracy, 100);
+      expect(s.measuredPace, closeTo(150, 0.01));
+      expect(s.speed, 100);
+      expect(s.perfect, isTrue);
+    });
+
+    test('한 단어가 틀리면 그 단어 몫만 깎인다', () {
+      final s = scorer.score(
+        script: script,
+        transcript: 'good morning everyone it is twenty five degrees',
+        voiced: atWpm(150),
+        targetPace: 150,
+        language: ScriptLanguage.en,
+      );
+      expect(s.accuracy, closeTo(100 * 7 / 8, 0.01));
+    });
+
+    test('속도 100점 범위는 영어 기준을 따른다 (한국어 ±5%보다 넓다)', () {
+      final s = scorer.score(
+        script: script,
+        transcript: 'good evening everyone it is twenty five degrees',
+        voiced: atWpm(150 * 1.06),
+        targetPace: 150,
+        language: ScriptLanguage.en,
+      );
+      expect(s.speed, 100);
+      final ko = ScriptLanguage.ko.speedRule;
+      expect(0.06 > ko.fullBand, isTrue);
+    });
   });
 }

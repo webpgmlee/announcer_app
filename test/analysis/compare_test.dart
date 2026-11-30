@@ -1,4 +1,5 @@
 import 'package:announcer_app/analysis/compare.dart';
+import 'package:announcer_app/analysis/language.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 List<MarkStatus> statuses(List<WordMark> marks) =>
@@ -60,5 +61,39 @@ void main() {
   test('v1에서 score는 항상 null', () {
     final marks = compareToScript('경제가 성장했습니다', '경제가 생장했습니다');
     expect(marks.every((m) => m.score == null), isTrue);
+  });
+
+  group('영어 원고 (단어 단위)', () {
+    List<String> st(List<WordMark> ms) => [for (final m in ms) '${m.scriptWord}:${m.status.name}:${m.heardWord ?? ''}'];
+    List<WordMark> en(String s, String t) => compareToScript(s, t, language: ScriptLanguage.en);
+
+    test('대소문자·문장부호·숫자 표기 차이는 무시한다', () {
+      expect(
+        en('It is 25 degrees, Mr. Kim.', 'it is twenty-five degrees mr kim').every((m) => m.status == MarkStatus.matched),
+        isTrue,
+      );
+    });
+
+    test('다른 단어는 다르게 들림, 단어 하나가 통째로 틀린다', () {
+      expect(st(en('Good evening everyone.', 'Good morning everyone')), [
+        'Good:matched:',
+        'evening:misheard:morning',
+        'everyone.:matched:',
+      ]);
+    });
+
+    test('빠뜨린 단어와 덧붙인 단어', () {
+      expect(st(en('Good evening everyone.', 'good evening')).last, 'everyone.:missing:');
+      expect(st(en('Good evening everyone.', 'good evening to everyone')), [
+        'Good:matched:',
+        'evening:matched:',
+        ':extra:to',
+        'everyone.:matched:',
+      ]);
+    });
+
+    test('숫자 단어 일부만 틀리면 들린 말을 띄어 쓴다', () {
+      expect(st(en('It is 25 degrees.', 'it is twenty six degrees'))[2], '25:misheard:twenty six');
+    });
   });
 }

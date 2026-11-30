@@ -3,9 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../analysis/syllables.dart';
+import '../analysis/language.dart';
 import '../data/models.dart';
 import '../providers.dart';
+import '../widgets/language_chip.dart';
 
 /// 제목이 비어 있을 때 본문 앞부분을 몇 글자 쓸지.
 const autoTitleLength = 20;
@@ -34,6 +35,10 @@ class _ScriptEditScreenState extends ConsumerState<ScriptEditScreen> {
   final _body = TextEditingController();
   bool _saving = false;
   late int? _folderId = widget.initialFolderId;
+
+  /// 사용자가 고른 언어. null이면 본문 글자로 자동으로 정한다.
+  ScriptLanguage? _chosenLanguage;
+  ScriptLanguage get _language => _chosenLanguage ?? detectLanguage(_body.text);
 
   @override
   void initState() {
@@ -72,6 +77,7 @@ class _ScriptEditScreenState extends ConsumerState<ScriptEditScreen> {
             title: titleFor(_title.text, _body.text),
             body: _body.text.trim(),
             folderId: _folderId,
+            language: _language,
             createdAt: DateTime.now(),
           ),
         );
@@ -81,7 +87,8 @@ class _ScriptEditScreenState extends ConsumerState<ScriptEditScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final syllables = countSyllables(_body.text);
+    final language = _language;
+    final units = countUnits(_body.text, language);
     return Scaffold(
       appBar: AppBar(
         title: const Text('원고 붙여넣기'),
@@ -126,8 +133,14 @@ class _ScriptEditScreenState extends ConsumerState<ScriptEditScreen> {
                     label: const Text('복사한 글 붙여넣기'),
                   ),
                   const Spacer(),
+                  LanguageChip(
+                    value: language,
+                    auto: _chosenLanguage == null,
+                    onChanged: (l) => setState(() => _chosenLanguage = l),
+                  ),
+                  const SizedBox(width: 8),
                   Text(
-                    '$syllables음절',
+                    '$units${language.unitName}',
                     style: Theme.of(context).textTheme.labelLarge,
                   ),
                 ],

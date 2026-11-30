@@ -47,8 +47,8 @@ class WhisperTranscriber implements Transcriber {
 
   @override
   Future<Transcript> transcribe(String wavPath,
-          {void Function(double progress)? onProgress}) =>
-      _inner.transcribe(wavPath, onProgress: onProgress);
+          {void Function(double progress)? onProgress, String language = 'ko'}) =>
+      _inner.transcribe(wavPath, onProgress: onProgress, language: language);
 }
 
 class WhisperChunkEngine implements ChunkEngine {
@@ -64,7 +64,7 @@ class WhisperChunkEngine implements ChunkEngine {
 
   @override
   Future<Transcript> transcribeChunk(String wavPath,
-      {void Function(double progress)? onProgress}) async {
+      {void Function(double progress)? onProgress, String language = 'ko'}) async {
     try {
       await _ensureModel();
     } catch (e) {
@@ -74,7 +74,7 @@ class WhisperChunkEngine implements ChunkEngine {
     final result = await _controller.transcribe(
       model: _modelSlot,
       audioPath: wavPath,
-      lang: 'ko',
+      lang: language,
       withSegments: true,
       splitOnWord: true,
       maxContext: 0,

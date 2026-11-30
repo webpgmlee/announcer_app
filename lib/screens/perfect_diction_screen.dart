@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../analysis/language.dart';
 import '../data/challenge_repository.dart';
 import '../data/models.dart';
 import '../data/twisters.dart';
@@ -40,9 +41,9 @@ class PerfectDictionScreen extends ConsumerWidget {
               ),
             ),
           ],
-          bottom: const TabBar(
-            labelColor: Palette.ink,
-            indicatorColor: Palette.ink,
+          bottom: TabBar(
+            labelColor: context.palette.ink,
+            indicatorColor: context.palette.ink,
             tabs: [
               Tab(text: '딕션 챌린지'),
               Tab(text: '원고'),
@@ -67,6 +68,7 @@ Future<void> _openChallenge(
   required String title,
   required String body,
   required double pace,
+  ScriptLanguage language = ScriptLanguage.ko,
 }) async {
   await Navigator.of(context).push(
     MaterialPageRoute<void>(
@@ -75,6 +77,7 @@ Future<void> _openChallenge(
         title: title,
         body: body,
         pace: pace,
+        language: language,
       ),
     ),
   );
@@ -99,9 +102,9 @@ class _TwisterList extends ConsumerWidget {
             children: [
               Text(
                 '$stage단계 · 목표 ${stagePace(stage).round()}음절/분',
-                style: const TextStyle(
+                style: TextStyle(
                   fontWeight: FontWeight.w600,
-                  color: Palette.muted,
+                  color: context.palette.muted,
                 ),
               ),
               if (!open)
@@ -110,7 +113,7 @@ class _TwisterList extends ConsumerWidget {
                   child: Text(
                     '🔒 ${stage - 1}단계에서 별 $starsToUnlock개를 모으면 열려요 '
                     '(지금 ${starsInStage(stage - 1, stars)}개)',
-                    style: const TextStyle(fontSize: 13, color: Palette.faint),
+                    style: TextStyle(fontSize: 13, color: context.palette.faint),
                   ),
                 ),
             ],
@@ -163,10 +166,10 @@ class _MyScripts extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final scripts = ref.watch(scriptsProvider).value ?? const <Script>[];
     if (scripts.isEmpty) {
-      return const Center(
+      return Center(
         child: Text(
           '원고관리에서 원고를 추가해 주세요',
-          style: TextStyle(color: Palette.muted),
+          style: TextStyle(color: context.palette.muted),
         ),
       );
     }
@@ -179,7 +182,7 @@ class _MyScripts extends ConsumerWidget {
             preview: s.body.trim().split('\n').first,
             best: best[scriptKey(s.id!)],
             onTap: () async {
-              final pace = await ref.read(settingsRepositoryProvider).pace();
+              final pace = await ref.read(settingsRepositoryProvider).pace(s.lang);
               if (!context.mounted) return;
               await _openChallenge(
                 context,
@@ -188,6 +191,7 @@ class _MyScripts extends ConsumerWidget {
                 title: displayTitle(s.title),
                 body: s.body,
                 pace: pace,
+                language: s.lang,
               );
             },
           ),
@@ -218,10 +222,10 @@ class _ChallengeCard extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.only(bottom: 10),
         child: Material(
-          color: Palette.surface,
+          color: context.palette.surface,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
-            side: const BorderSide(color: Palette.line),
+            side: BorderSide(color: context.palette.line),
           ),
           child: InkWell(
             borderRadius: BorderRadius.circular(16),
@@ -246,8 +250,8 @@ class _ChallengeCard extends StatelessWidget {
                           preview,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Palette.muted,
+                          style: TextStyle(
+                            color: context.palette.muted,
                             fontSize: 14,
                           ),
                         ),
@@ -269,26 +273,26 @@ class _ChallengeCard extends StatelessWidget {
                               size: 20,
                               color: i < stars
                                   ? const Color(0xFFF2B300)
-                                  : Palette.line,
+                                  : context.palette.line,
                             ),
                         ],
                       ),
                       const SizedBox(height: 2),
                       Text(
                         best == null ? '-' : '${best!.score}',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13,
-                          color: Palette.muted,
+                          color: context.palette.muted,
                         ),
                       ),
                     ],
                   ),
                   if (locked) ...[
                     const SizedBox(width: 6),
-                    const Icon(
+                    Icon(
                       Icons.lock_outline,
                       size: 18,
-                      color: Palette.faint,
+                      color: context.palette.faint,
                     ),
                   ],
                 ],

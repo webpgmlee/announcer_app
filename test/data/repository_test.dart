@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:announcer_app/analysis/compare.dart';
+import 'package:announcer_app/analysis/language.dart';
 import 'package:announcer_app/analysis/pitch.dart';
 import 'package:announcer_app/data/database.dart';
 import 'package:announcer_app/data/models.dart';
@@ -182,5 +183,53 @@ void main() {
     expect(old.audioPath, 'old.wav');
     expect(old.transcript, isNull);
     await v2.close();
+  });
+
+  test('v7 DB를 v8로 올리면 원고 언어를 본문으로 정한다', () async {
+    final path = p.join(tmp.path, 'upgrade7.db');
+    final v7 = await openAppDatabase(path, factory: databaseFactoryFfi, version: 7);
+    for (final body in ['안녕하십니까. 9시 뉴스입니다.', 'Good evening. This is the news.']) {
+      await v7.insert('scripts', {
+        'title': body.substring(0, 4),
+        'body': body,
+        'is_premium': 0,
+        'created_at': DateTime(2026).millisecondsSinceEpoch,
+      });
+    }
+    await v7.close();
+
+    final v8 = await openAppDatabase(path, factory: databaseFactoryFfi);
+    final all = await ScriptRepository(v8, SessionRepository(v8)).all();
+    final byBody = {for (final s in all) s.body: s.language};
+    expect(byBody['안녕하십니까. 9시 뉴스입니다.'], ScriptLanguage.ko);
+    expect(byBody['Good evening. This is the news.'], ScriptLanguage.en);
+    await v8.close();
+  });
+
+  group('원고 언어', () {
+    late Database db;
+    late ScriptRepository repo;
+    setUp(() async {
+      db = await openAppDatabase(inMemoryDatabasePath, factory: databaseFactoryFfi);
+      repo = ScriptRepository(db, SessionRepository(db));
+    });
+    tearDown(() => db.close());
+
+    test('추가할 때 언어를 안 정하면 본문으로 자동으로 정한다', () async {
+      await repo.add(Script(title: 'en', body: 'Good evening, everyone.', createdAt: DateTime(2026)));
+      await repo.add(Script(title: 'ko', body: '안녕하십니까.', createdAt: DateTime(2026)));
+      final all = await repo.all();
+      expect(all.firstWhere((s) => s.title == 'en').language, ScriptLanguage.en);
+      expect(all.firstWhere((s) => s.title == 'ko').language, ScriptLanguage.ko);
+    });
+
+    test('정한 언어를 바꿀 수 있고, 복제해도 따라간다', () async {
+      final id = await repo.add(Script(title: 't', body: 'OK 사인', createdAt: DateTime(2026)));
+      await repo.setLanguage(id, ScriptLanguage.en);
+      final s = (await repo.all()).single;
+      expect(s.language, ScriptLanguage.en);
+      await repo.duplicate(s);
+      expect((await repo.all()).every((x) => x.language == ScriptLanguage.en), isTrue);
+    });
   });
 }

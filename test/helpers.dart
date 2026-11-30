@@ -32,7 +32,7 @@ class IdleRecorder implements Recorder {
 class NoTranscriber implements Transcriber {
   @override
   Future<Transcript> transcribe(String wavPath,
-          {void Function(double progress)? onProgress}) async =>
+          {void Function(double progress)? onProgress, String language = 'ko'}) async =>
       Transcript.empty;
 }
 
