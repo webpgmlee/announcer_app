@@ -136,11 +136,11 @@ class _ScriptBrowserState extends ConsumerState<ScriptBrowser> {
               fillColor: context.palette.surface,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(24),
-                borderSide: BorderSide(color: context.palette.line),
+                borderSide: BorderSide(color: context.palette.border),
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(24),
-                borderSide: BorderSide(color: context.palette.line),
+                borderSide: BorderSide(color: context.palette.border),
               ),
             ),
           ),
@@ -240,7 +240,7 @@ class ScriptCard extends StatelessWidget {
         color: context.palette.surface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: practicing ? context.palette.red.withValues(alpha: 0.35) : context.palette.line),
+          side: BorderSide(color: practicing ? context.palette.red.withValues(alpha: 0.35) : context.palette.border),
         ),
         child: InkWell(
           borderRadius: BorderRadius.circular(16),

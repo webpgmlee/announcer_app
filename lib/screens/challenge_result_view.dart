@@ -87,7 +87,7 @@ class ChallengeResultView extends StatelessWidget {
                           : Icons.star_outline_rounded,
                       size: 40,
                       color: i < score.stars
-                          ? const Color(0xFFF2B300)
+                          ? context.palette.blue
                           : context.palette.line,
                     ),
                 ],

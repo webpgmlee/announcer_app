@@ -16,7 +16,7 @@ class IconBadge extends StatelessWidget {
     height: size,
     decoration: BoxDecoration(
       shape: BoxShape.circle,
-      border: Border.all(color: context.palette.line),
+      border: Border.all(color: context.palette.border),
     ),
     child: Icon(icon, size: size * 0.46, color: color ?? context.palette.ink),
   );
@@ -53,7 +53,7 @@ class ListCard extends StatelessWidget {
         color: p.surface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(24),
-          side: BorderSide(color: p.line),
+          side: BorderSide(color: p.border),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(

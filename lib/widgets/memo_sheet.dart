@@ -91,7 +91,7 @@ class _MemoSheetState extends State<_MemoSheet> {
             style: const TextStyle(fontSize: 18),
             decoration: InputDecoration(
               hintText: '예: 받침 또렷하게',
-              enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: context.palette.line)),
+              enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: context.palette.border)),
               focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: context.palette.ink)),
             ),
           ),
@@ -130,7 +130,7 @@ class _KindChip extends StatelessWidget {
           decoration: BoxDecoration(
             color: selected ? context.palette.memo : Colors.transparent,
             borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: selected ? context.palette.red : context.palette.line, width: 1.4),
+            border: Border.all(color: selected ? context.palette.red : context.palette.border, width: 1.4),
           ),
           child: Text(label,
               style: TextStyle(

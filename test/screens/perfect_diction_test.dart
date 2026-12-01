@@ -88,6 +88,17 @@ void main() {
       expect(find.byKey(const ValueKey('lock-badge')), findsNothing);
     });
 
+    testWidgets('맨 위에 입풀기 설명이 있고, 받은 별은 파란색이다', (tester) async {
+      await store.challenges.add(twisterKey(stage1[0].id), score(96));
+      await pump(tester);
+      final intro = find.byKey(const ValueKey('warm-up-intro'));
+      expect(find.descendant(of: intro, matching: find.text('입풀기')), findsOneWidget);
+      expect(find.descendant(of: intro, matching: find.textContaining('혀와 입술을 풀듯')), findsOneWidget);
+      final filled = tester.widgetList<Icon>(find.byIcon(Icons.star_rounded));
+      expect(filled, isNotEmpty);
+      expect(filled.every((i) => i.color == AppColors.light.blue), isTrue);
+    });
+
     testWidgets('열린 챌린지를 누르면 도전 화면이 열린다', (tester) async {
       await pump(tester);
       await tester.tap(find.text(stage1.first.title));

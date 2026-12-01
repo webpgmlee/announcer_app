@@ -13,6 +13,7 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.faint,
     required this.muted,
     required this.line,
+    required this.border,
     required this.unfilled,
     required this.red,
     required this.blue,
@@ -35,6 +36,9 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color muted;
   final Color line;
 
+  /// 메인 화면을 뺀 화면의 테두리 (카드, 입력칸, 칩, 메뉴). 라이트는 연한 회색, 다크는 흰색.
+  final Color border;
+
   /// 노래방 진행에서 아직 읽지 않은 글자.
   final Color unfilled;
   final Color red;
@@ -53,6 +57,7 @@ class AppColors extends ThemeExtension<AppColors> {
     faint: Color(0xFFB3AFA8),
     muted: Color(0xFF8A867F),
     line: Color(0xFFE6E4E0),
+    border: Color(0xFFE2E2E2),
     unfilled: Color(0xFFC9C5BE),
     red: Color(0xFFE5483B),
     blue: Color(0xFF3B5BFD),
@@ -71,6 +76,7 @@ class AppColors extends ThemeExtension<AppColors> {
     faint: Color(0xFF5F5C57),
     muted: Color(0xFF9C988F),
     line: Color(0xFF34322E),
+    border: Color(0xFFFFFFFF),
     unfilled: Color(0xFF55524D),
     red: Color(0xFFFF5B4E),
     blue: Color(0xFF6F87FF),
@@ -113,6 +119,7 @@ class AppColors extends ThemeExtension<AppColors> {
       faint: m(faint, other.faint),
       muted: m(muted, other.muted),
       line: m(line, other.line),
+      border: m(border, other.border),
       unfilled: m(unfilled, other.unfilled),
       red: m(red, other.red),
       blue: m(blue, other.blue),
@@ -144,7 +151,7 @@ ThemeData buildTheme([Brightness brightness = Brightness.light]) {
         surface: p.background,
         onSurface: p.ink,
         error: p.red,
-        outline: p.line,
+        outline: p.border,
         outlineVariant: p.line,
         surfaceContainerHighest: p.surface,
         surfaceContainerHigh: p.surface,
@@ -159,7 +166,7 @@ ThemeData buildTheme([Brightness brightness = Brightness.light]) {
   final text = base.textTheme.apply(bodyColor: p.ink, displayColor: p.ink);
   RoundedRectangleBorder rounded(double r, {bool border = false}) => RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(r),
-        side: border ? BorderSide(color: p.line) : BorderSide.none,
+        side: border ? BorderSide(color: p.border) : BorderSide.none,
       );
   OutlineInputBorder field(Color c) => OutlineInputBorder(
         borderRadius: BorderRadius.circular(18),
@@ -226,7 +233,7 @@ ThemeData buildTheme([Brightness brightness = Brightness.light]) {
       style: OutlinedButton.styleFrom(
         foregroundColor: p.ink,
         minimumSize: const Size(64, 44),
-        side: BorderSide(color: p.line),
+        side: BorderSide(color: p.border),
         shape: const StadiumBorder(),
       ),
     ),
@@ -236,8 +243,8 @@ ThemeData buildTheme([Brightness brightness = Brightness.light]) {
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: p.surface,
-      border: field(p.line),
-      enabledBorder: field(p.line),
+      border: field(p.border),
+      enabledBorder: field(p.border),
       focusedBorder: field(accent),
       contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
       hintStyle: TextStyle(color: p.faint),
@@ -249,7 +256,7 @@ ThemeData buildTheme([Brightness brightness = Brightness.light]) {
     chipTheme: ChipThemeData(
       backgroundColor: p.surface,
       selectedColor: accent,
-      side: BorderSide(color: p.line),
+      side: BorderSide(color: p.border),
       shape: const StadiumBorder(),
       labelStyle: text.labelLarge?.copyWith(color: p.ink),
       secondaryLabelStyle: text.labelLarge?.copyWith(color: Colors.white),

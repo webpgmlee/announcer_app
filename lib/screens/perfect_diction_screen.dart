@@ -34,8 +34,11 @@ class PerfectDictionScreen extends ConsumerWidget {
             Padding(
               padding: const EdgeInsets.only(right: 16),
               child: Center(
-                child: Text(
-                  '★ $collected / ${twisters.length * 3}',
+                child: Text.rich(
+                  TextSpan(children: [
+                    TextSpan(text: '★', style: TextStyle(color: context.palette.blue)),
+                    TextSpan(text: ' $collected / ${twisters.length * 3}'),
+                  ]),
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
               ),
@@ -89,7 +92,7 @@ class _TwisterList extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final children = <Widget>[];
+    final children = <Widget>[const _WarmUpIntro()];
     for (final stage in [1, 2, 3]) {
       final open = stageUnlocked(stage, stars);
       children.add(
@@ -224,7 +227,7 @@ class _ChallengeCard extends StatelessWidget {
           color: context.palette.surface,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(24),
-            side: BorderSide(color: context.palette.line),
+            side: BorderSide(color: context.palette.border),
           ),
           child: InkWell(
             borderRadius: BorderRadius.circular(24),
@@ -275,7 +278,7 @@ class _ChallengeCard extends StatelessWidget {
                                     : Icons.star_outline_rounded,
                                 size: 20,
                                 color: i < stars
-                                    ? const Color(0xFFF2B300)
+                                    ? context.palette.blue
                                     : context.palette.line,
                               ),
                           ],
@@ -312,7 +315,7 @@ class _LockBadge extends StatelessWidget {
     decoration: BoxDecoration(
       shape: BoxShape.circle,
       color: context.palette.background,
-      border: Border.all(color: context.palette.line),
+      border: Border.all(color: context.palette.border),
     ),
     child: Icon(Icons.lock_rounded, size: 18, color: context.palette.muted),
   );
@@ -339,6 +342,58 @@ class _LockNotice extends StatelessWidget {
           const SizedBox(width: 6),
           Flexible(
             child: Text(text, style: TextStyle(fontSize: 13, color: p.blue)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 딕션 챌린지 맨 위의 "입풀기" 설명.
+class _WarmUpIntro extends StatelessWidget {
+  const _WarmUpIntro();
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Container(
+      key: const ValueKey('warm-up-intro'),
+      margin: const EdgeInsets.only(top: 16),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
+      decoration: BoxDecoration(
+        color: p.blue.withValues(alpha: 0.07),
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(shape: BoxShape.circle, color: p.blue),
+            child: const Icon(Icons.record_voice_over_outlined, size: 20, color: Colors.white),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('입풀기', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 6),
+                Text(
+                  '방송 전에 혀와 입술을 풀듯, 소리가 비슷해 꼬이기 쉬운 문장을 '
+                  '정해진 속도에 맞춰 또박또박 읽어 보세요. 입이 풀리면 실제 원고도 '
+                  '더 또렷하게 읽혀요.',
+                  style: TextStyle(fontSize: 14, height: 1.5, color: p.ink),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  '딕션 점수에 따라 별을 최대 3개 받고, 앞 단계에서 별 5개를 모으면 '
+                  '다음 단계가 열려요.',
+                  style: TextStyle(fontSize: 13, height: 1.5, color: p.muted),
+                ),
+              ],
+            ),
           ),
         ],
       ),

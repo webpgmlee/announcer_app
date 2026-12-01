@@ -92,7 +92,7 @@ class ScriptDetailScreen extends ConsumerWidget {
             decoration: BoxDecoration(
               color: context.palette.surface,
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: context.palette.line),
+              border: Border.all(color: context.palette.border),
             ),
             child: Text(
               keepWords(s.body),

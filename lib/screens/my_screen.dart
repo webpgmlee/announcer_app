@@ -39,7 +39,7 @@ class MyScreen extends ConsumerWidget {
             decoration: BoxDecoration(
               color: p.surface,
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: p.line),
+              border: Border.all(color: p.border),
             ),
             child: Column(
               children: [
@@ -56,7 +56,7 @@ class MyScreen extends ConsumerWidget {
           color: p.surface,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20),
-            side: BorderSide(color: p.line),
+            side: BorderSide(color: p.border),
           ),
           clipBehavior: Clip.antiAlias,
           child: ListTile(

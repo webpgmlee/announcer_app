@@ -50,7 +50,7 @@ class LevelChips extends StatelessWidget {
             padding: const EdgeInsets.all(2),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: context.palette.line),
+              border: Border.all(color: context.palette.border),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -302,7 +302,7 @@ class PaceControl extends StatelessWidget {
         Container(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: context.palette.line),
+            border: Border.all(color: context.palette.border),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,

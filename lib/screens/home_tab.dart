@@ -508,11 +508,17 @@ class _PerfectCard extends ConsumerWidget {
               children: [
                 const Text('퍼펙트딕션', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 4),
-                Text('딕션 챌린지, 별 모으기', style: TextStyle(fontSize: 13, color: p.muted)),
+                Text('입풀기 딕션 챌린지, 별 모으기', style: TextStyle(fontSize: 13, color: p.muted)),
                 const SizedBox(height: 8),
                 Row(
                   children: [
-                    Text('★ $stars / $all', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                    Text.rich(
+                      TextSpan(children: [
+                        TextSpan(text: '★', style: TextStyle(color: p.blue)),
+                        TextSpan(text: ' $stars / $all'),
+                      ]),
+                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                    ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: ClipRRect(
