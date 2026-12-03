@@ -56,29 +56,48 @@ void main() {
     expect(find.text('ON AIR'), findsOneWidget);
   });
 
-  testWidgets('아래 탭 막대로 원고관리·녹음관리·퍼펙트딕션·마이를 오가고, 뒤로 가기는 홈으로', (tester) async {
+  testWidgets('아래 탭 막대 없이, 카드를 누르면 원고관리·녹음관리·퍼펙트딕션이 열리고 뒤로 가면 홈', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 1100);
+    addTearDown(tester.view.reset);
     await store.pumpApp(tester);
-    await tester.tap(find.byKey(const ValueKey('nav-1')));
+    expect(find.byKey(const ValueKey('nav-0')), findsNothing);
+
+    await tester.tap(find.text('원고관리'));
     await tester.pumpAndSettle();
     expect(find.text('연습할 원고를 붙여넣어 주세요'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('nav-2')));
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('녹음관리'));
     await tester.pumpAndSettle();
     expect(find.widgetWithText(AppBar, '녹음관리'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('nav-3')));
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('퍼펙트딕션'));
     await tester.pumpAndSettle();
     expect(find.text('딕션 챌린지'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('nav-4')));
+    await tester.pageBack();
     await tester.pumpAndSettle();
-    expect(find.text('화면 테마'), findsOneWidget);
-    expect(find.text('기기 설정에 맞춤'), findsOneWidget);
-
-    final popped = await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
-    expect(popped, isTrue);
     expect(find.text('어떤 연습을 해볼까요?'), findsOneWidget);
   });
 
-  testWidgets('홈의 원고관리 카드를 누르면 원고관리 탭으로 간다', (tester) async {
+  testWidgets('설정 버튼: 내 연습 요약과 화면 테마가 한 화면에 있다', (tester) async {
+    await store.pumpApp(tester);
+    await tester.tap(find.byTooltip('설정'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(AppBar, '설정'), findsOneWidget);
+    expect(find.text('내 연습'), findsOneWidget);
+    expect(find.text('연습한 원고'), findsOneWidget);
+    expect(find.text('모은 별'), findsOneWidget);
+    expect(find.text('화면 테마'), findsOneWidget);
+    expect(find.text('기기 설정에 맞춤'), findsOneWidget);
+    expect(find.text('라이트'), findsOneWidget);
+    expect(find.text('다크'), findsOneWidget);
+  });
+
+  testWidgets('홈의 원고관리 카드를 누르면 원고관리가 열린다', (tester) async {
     await store.pumpApp(tester);
     await tester.tap(find.text('원고관리'));
     await tester.pumpAndSettle();
@@ -169,14 +188,14 @@ void main() {
     expect(app().themeMode, ThemeMode.system);
     expect(app().darkTheme, isNotNull);
 
-    await tester.tap(find.byTooltip('화면 테마'));
+    await tester.tap(find.byTooltip('설정'));
     await tester.pumpAndSettle();
-    expect(find.text('기기 설정에 맞춤'), findsOneWidget);
-    expect(find.text('라이트'), findsOneWidget);
     await tester.tap(find.text('다크'));
     await tester.pumpAndSettle();
 
     expect(app().themeMode, ThemeMode.dark);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
     expect(
       Theme.of(tester.element(find.text('발음연습'))).brightness,
       Brightness.dark,

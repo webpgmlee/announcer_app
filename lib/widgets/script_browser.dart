@@ -240,7 +240,7 @@ class ScriptCard extends StatelessWidget {
         color: context.palette.surface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: practicing ? context.palette.red.withValues(alpha: 0.35) : context.palette.border),
+          side: BorderSide(color: context.palette.border),
         ),
         child: InkWell(
           borderRadius: BorderRadius.circular(16),

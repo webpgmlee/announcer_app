@@ -16,7 +16,7 @@ import 'package:announcer_app/screens/challenge_result_view.dart';
 import 'package:announcer_app/screens/challenge_screen.dart';
 import 'package:announcer_app/screens/folder_manage_screen.dart';
 import 'package:announcer_app/screens/home_menu.dart';
-import 'package:announcer_app/screens/my_screen.dart';
+import 'package:announcer_app/screens/settings_screen.dart';
 import 'package:announcer_app/screens/splash_screen.dart';
 import 'package:announcer_app/screens/practice_pick_screen.dart';
 import 'package:announcer_app/screens/record_screen.dart';
@@ -203,10 +203,8 @@ void main() {
         dark: true);
   });
 
-  testWidgets('9 다크 - 테마 선택', (tester) async {
-    await shoot(tester, const HomeMenu(), '9d_dark_sheet', dark: true, before: () async {
-      await tester.tap(find.byTooltip('화면 테마'));
-    });
+  testWidgets('9 다크 - 설정', (tester) async {
+    await shoot(tester, const SettingsScreen(), '9d_dark_settings', dark: true);
   });
 
   const enBody = 'Good evening, everyone. Heavy rain is expected across the region tonight, '
@@ -226,8 +224,8 @@ void main() {
         '10b_en_challenge');
   });
 
-  testWidgets('11 마이 탭', (tester) async {
-    await shoot(tester, const MyScreen(), '11_my');
+  testWidgets('11 설정', (tester) async {
+    await shoot(tester, const SettingsScreen(), '11_settings');
   });
 
   testWidgets('12 시작 화면 로고', (tester) async {

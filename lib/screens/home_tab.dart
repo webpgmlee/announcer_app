@@ -11,20 +11,24 @@ import '../providers.dart';
 import '../theme.dart';
 import '../widgets/logo.dart';
 import '../widgets/script_browser.dart';
-import '../widgets/theme_sheet.dart';
+import 'perfect_diction_screen.dart';
 import 'practice_pick_screen.dart';
+import 'recordings_screen.dart';
+import 'script_manage_screen.dart';
+import 'settings_screen.dart';
 
 /// 메인 메뉴의 홈 탭: 로고, 인사말, 발음연습(크게), 원고관리·녹음관리, 퍼펙트딕션.
-/// [onSelectTab]으로 아래 탭(1 원고관리, 2 녹음관리, 3 퍼펙트딕션)으로 넘어간다.
+/// 카드를 누르면 그 화면이 열리고, 오른쪽 위 버튼은 설정을 연다.
 class HomeTab extends ConsumerWidget {
-  const HomeTab({super.key, required this.onSelectTab});
-  final ValueChanged<int> onSelectTab;
+  const HomeTab({super.key});
+
+  static void _open(BuildContext context, Widget screen) =>
+      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = context.palette;
     return SafeArea(
-      bottom: false,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
         children: [
@@ -39,12 +43,9 @@ class HomeTab extends ConsumerWidget {
               ),
               const SizedBox(width: 12),
               _CircleButton(
-                tooltip: '화면 테마',
-                icon: Icons.tune_rounded,
-                onTap: () => showModalBottomSheet<void>(
-                  context: context,
-                  builder: (_) => const ThemeSheet(),
-                ),
+                tooltip: '설정',
+                icon: Icons.settings_outlined,
+                onTap: () => _open(context, const SettingsScreen()),
               ),
             ],
           ),
@@ -62,14 +63,14 @@ class HomeTab extends ConsumerWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(child: _ScriptsCard(onTap: () => onSelectTab(1))),
+                Expanded(child: _ScriptsCard(onTap: () => _open(context, const ScriptManageScreen()))),
                 const SizedBox(width: 14),
-                Expanded(child: _RecordingsCard(onTap: () => onSelectTab(2))),
+                Expanded(child: _RecordingsCard(onTap: () => _open(context, const RecordingsScreen()))),
               ],
             ),
           ),
           const SizedBox(height: 14),
-          _PerfectCard(onTap: () => onSelectTab(3)),
+          _PerfectCard(onTap: () => _open(context, const PerfectDictionScreen())),
         ],
       ),
     );
