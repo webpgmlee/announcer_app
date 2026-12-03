@@ -78,6 +78,14 @@ Resources:
                   - s3:PutObject
                   - s3:DeleteObject
                 Resource: !Sub 'arn:aws:s3:::${BackupBucket}/private/${!cognito-identity.amazonaws.com:sub}/*'
+              # 목록 권한이 없으면 백업이 없을 때 S3가 404 대신 403을 돌려줘, 처음 로그인이 실패한다.
+              # 자기 폴더 안만 볼 수 있다.
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !Sub 'arn:aws:s3:::${BackupBucket}'
+                Condition:
+                  StringLike:
+                    s3:prefix: !Sub 'private/${!cognito-identity.amazonaws.com:sub}/*'
 
   IdentityPoolRoles:
     Type: AWS::Cognito::IdentityPoolRoleAttachment

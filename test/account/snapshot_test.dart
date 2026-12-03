@@ -337,4 +337,45 @@ void main() {
       'C:/rec/mine.wav',
     );
   });
+
+  test('새 폰에 막 들어간 기본 원고는 예전 폰에서 고친 기본 원고를 덮지 않는다', () async {
+    // A: 오래전에 설치해 기본 원고에 끊어 읽기를 고쳤다.
+    await seedNewsLibrary(a.db, a.scripts, a.folders);
+    final sa = await a.script(newsLibrary[0].title);
+    await a.scripts.setPauses(sa.id!, const {0: Pause.breath});
+    await a.db.update(
+      'scripts',
+      {'updated_at': 1000},
+      where: 'id = ?',
+      whereArgs: [sa.id],
+    );
+    // B: 오늘 새로 설치했다 (손대지 않음).
+    await seedNewsLibrary(b.db, b.scripts, b.folders);
+    await bIntoA();
+    expect(await a.scripts.pauses(await a.script(newsLibrary[0].title)), {
+      0: Pause.breath,
+    });
+  });
+
+  test('예전 폰에서 지운 기본 원고는 새 폰과 합쳐도 되살아나지 않는다', () async {
+    await seedNewsLibrary(a.db, a.scripts, a.folders);
+    await a.scripts.delete((await a.script(newsLibrary[0].title)).id!);
+    await a.db.update(
+      'deletions',
+      {'deleted_at': 1000},
+      where: 'uid = ?',
+      whereArgs: ['news-0'],
+    );
+    await seedNewsLibrary(b.db, b.scripts, b.folders);
+    await bIntoA();
+    expect(
+      (await a.scripts.all()).where((s) => s.title == newsLibrary[0].title),
+      isEmpty,
+    );
+    await mergeSnapshot(b.db, await exportSnapshot(a.db));
+    expect(
+      (await b.scripts.all()).where((s) => s.title == newsLibrary[0].title),
+      isEmpty,
+    );
+  });
 }

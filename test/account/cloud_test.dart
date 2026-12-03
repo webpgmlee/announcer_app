@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:announcer_app/account/account_config.dart';
+import 'package:announcer_app/account/account_controller.dart';
 import 'package:announcer_app/account/cognito.dart';
 import 'package:announcer_app/account/s3_backup_store.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -235,5 +237,79 @@ void main() {
       );
       expect(() => s.read(), throwsA(isA<BackupException>()));
     });
+  });
+
+  test('열쇠가 만료되면 로그인 토큰을 새로 받아 다시 연결한다 (1시간 넘게 켜 둔 앱)', () async {
+    var credentialCalls = 0;
+    final tokensSeen = <String>[];
+    final client = MockClient((req) async {
+      if (req.url.host.startsWith('cognito-identity')) {
+        final body = jsonDecode(req.body) as Map<String, dynamic>;
+        final token = (body['Logins'] as Map).values.single as String;
+        if (req.headers['X-Amz-Target']!.endsWith('GetId')) {
+          return http.Response(
+            jsonEncode({'IdentityId': 'ap-northeast-2:who'}),
+            200,
+          );
+        }
+        credentialCalls++;
+        tokensSeen.add(token);
+        if (token == 'old' && credentialCalls > 1)
+          return http.Response('{"__type":"NotAuthorizedException"}', 400);
+        return http.Response(
+          jsonEncode({
+            'IdentityId': 'ap-northeast-2:who',
+            'Credentials': {
+              'AccessKeyId': 'AKIA_TEST',
+              'SecretKey': 'secret',
+              'SessionToken': 'session-token',
+              // 첫 열쇠는 이미 만료, 새 열쇠는 1시간 뒤 만료.
+              'Expiration': token == 'old'
+                  ? 0
+                  : DateTime.now()
+                            .add(const Duration(hours: 1))
+                            .millisecondsSinceEpoch /
+                        1000,
+            },
+          }),
+          200,
+        );
+      }
+      return http.Response('', 404); // S3: 백업 없음
+    });
+    var relogins = 0;
+    final session = await CognitoCloudConnector(config, client).connect(
+      const OidcLogin(issuer: 'accounts.google.com', idToken: 'old'),
+      relogin: () async {
+        relogins++;
+        return const OidcLogin(issuer: 'accounts.google.com', idToken: 'new');
+      },
+    );
+    expect(await session.store.read(), isNull);
+    expect(relogins, 1);
+    expect(tokensSeen, ['old', 'old', 'new']);
+  });
+
+  test('연결이 멈추면 기다리다 BackupException (S3·Cognito 모두)', () async {
+    final stuck = MockClient((_) => Completer<http.Response>().future);
+    final s3 = S3BackupStore(
+      stuck,
+      config,
+      identityId: 'ap-northeast-2:who',
+      credentials: () async => creds,
+      timeout: const Duration(milliseconds: 50),
+    );
+    await expectLater(s3.read(), throwsA(isA<BackupException>()));
+    final cognito = CognitoClient(
+      stuck,
+      config,
+      timeout: const Duration(milliseconds: 50),
+    );
+    await expectLater(
+      cognito.identityIdFor(
+        const OidcLogin(issuer: 'accounts.google.com', idToken: 'x'),
+      ),
+      throwsA(isA<BackupException>()),
+    );
   });
 }

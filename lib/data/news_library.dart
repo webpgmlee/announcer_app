@@ -15,12 +15,17 @@ const levelLabels = {1: '초급', 2: '중급', 3: '고급'};
 
 typedef NewsScript = ({String category, int level, String title, String body});
 
-NewsScript _n(String category, int level, String title, List<String> sentences) => (
-      category: category,
-      level: level,
-      title: '${levelLabels[level]} · $title',
-      body: sentences.join('\n'),
-    );
+NewsScript _n(
+  String category,
+  int level,
+  String title,
+  List<String> sentences,
+) => (
+  category: category,
+  level: level,
+  title: '${levelLabels[level]} · $title',
+  body: sentences.join('\n'),
+);
 
 final List<NewsScript> newsLibrary = [
   // ── 경제 ──────────────────────────────────────────
@@ -293,30 +298,50 @@ String newsUid(int i) => 'news-$i';
 /// 뉴스 원고 묶음을 분야별 폴더에 한 번만 넣는다. 같은 이름의 폴더가 있으면 그 폴더를 쓴다.
 /// 사용자가 지운 원고는 다시 넣지 않는다.
 Future<void> seedNewsLibrary(
-    Database db, ScriptRepository scripts, FolderRepository folders) async {
-  final done = await db.query('settings', where: 'key = ?', whereArgs: [_seededKey]);
+  Database db,
+  ScriptRepository scripts,
+  FolderRepository folders,
+) async {
+  final done = await db.query(
+    'settings',
+    where: 'key = ?',
+    whereArgs: [_seededKey],
+  );
   if (done.isNotEmpty) return;
 
   final existing = {for (final f in await folders.all()) f.name: f.id!};
   final folderIds = <String, int>{};
   for (final c in newsCategories) {
-    folderIds[c] = existing[c] ?? await folders.add(c, uid: defaultFolderUid(c));
+    folderIds[c] =
+        existing[c] ?? await folders.add(c, uid: defaultFolderUid(c));
   }
 
   // 목록은 최신순이므로, 묶음의 첫 원고가 맨 위에 오도록 시간을 거꾸로 매긴다.
   final base = DateTime.now();
   for (var i = 0; i < newsLibrary.length; i++) {
     final n = newsLibrary[i];
-    await scripts.add(Script(
-      uid: newsUid(i),
-      title: n.title,
-      body: n.body,
-      category: n.category,
-      difficulty: n.level,
-      folderId: folderIds[n.category],
-      createdAt: base.subtract(Duration(seconds: i)),
-    ));
+    await scripts.add(
+      Script(
+        uid: newsUid(i),
+        title: n.title,
+        body: n.body,
+        category: n.category,
+        difficulty: n.level,
+        folderId: folderIds[n.category],
+        createdAt: base.subtract(Duration(seconds: i)),
+      ),
+    );
   }
-  await db.insert('settings', {'key': _seededKey, 'value': '1'},
-      conflictAlgorithm: ConflictAlgorithm.replace);
+  // 손대지 않은 기본 원고·폴더는 "아주 오래전에 고친 것"으로 둔다. 다른 폰에서 고치거나 지운 것이 늘 이긴다.
+  await db.update('scripts', {'updated_at': 0}, where: "uid LIKE 'news-%'");
+  await db.update(
+    'folders',
+    {'updated_at': 0},
+    where: 'uid IN (${List.filled(newsCategories.length, '?').join(',')})',
+    whereArgs: [for (final c in newsCategories) defaultFolderUid(c)],
+  );
+  await db.insert('settings', {
+    'key': _seededKey,
+    'value': '1',
+  }, conflictAlgorithm: ConflictAlgorithm.replace);
 }

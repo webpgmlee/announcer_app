@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
@@ -49,9 +50,16 @@ class AwsCredentials {
 
 /// Cognito Identity Pool 호출 (서명 없이 부르는 공개 API 두 개).
 class CognitoClient {
-  CognitoClient(this._http, this._config);
+  CognitoClient(
+    this._http,
+    this._config, {
+    this.timeout = const Duration(seconds: 30),
+  });
   final http.Client _http;
   final AccountConfig _config;
+
+  /// 연결이 멈췄을 때 기다리는 최대 시간.
+  final Duration timeout;
 
   Future<Map<String, dynamic>> _call(
     String action,
@@ -59,16 +67,18 @@ class CognitoClient {
   ) async {
     final http.Response res;
     try {
-      res = await _http.post(
-        Uri.parse(
-          'https://cognito-identity.${_config.cognitoRegion}.amazonaws.com/',
-        ),
-        headers: {
-          'Content-Type': 'application/x-amz-json-1.1',
-          'X-Amz-Target': 'AWSCognitoIdentityService.$action',
-        },
-        body: jsonEncode(body),
-      );
+      res = await _http
+          .post(
+            Uri.parse(
+              'https://cognito-identity.${_config.cognitoRegion}.amazonaws.com/',
+            ),
+            headers: {
+              'Content-Type': 'application/x-amz-json-1.1',
+              'X-Amz-Target': 'AWSCognitoIdentityService.$action',
+            },
+            body: jsonEncode(body),
+          )
+          .timeout(timeout);
     } on Exception catch (e) {
       throw BackupException('Cognito에 연결하지 못했어요: $e');
     }
@@ -117,11 +127,13 @@ class NaverAuthFunction {
   Future<DeveloperLogin> exchange(String naverAccessToken) async {
     final http.Response res;
     try {
-      res = await _http.post(
-        Uri.parse(_config.naverAuthFunctionUrl),
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({'accessToken': naverAccessToken}),
-      );
+      res = await _http
+          .post(
+            Uri.parse(_config.naverAuthFunctionUrl),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({'accessToken': naverAccessToken}),
+          )
+          .timeout(const Duration(seconds: 30));
     } on Exception catch (e) {
       throw BackupException('네이버 로그인 확인에 연결하지 못했어요: $e');
     }

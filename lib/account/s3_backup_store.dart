@@ -31,7 +31,11 @@ class S3BackupStore implements BackupStore {
     this._config, {
     required this.identityId,
     required Future<AwsCredentials> Function() credentials,
+    this.timeout = const Duration(seconds: 30),
   }) : _credentials = credentials;
+
+  /// 연결이 멈췄을 때 기다리는 최대 시간.
+  final Duration timeout;
 
   final http.Client _http;
   final AccountConfig _config;
@@ -70,7 +74,10 @@ class S3BackupStore implements BackupStore {
       });
     if (body != null) req.bodyBytes = body;
     try {
-      return await http.Response.fromStream(await _http.send(req));
+      return await _http
+          .send(req)
+          .then(http.Response.fromStream)
+          .timeout(timeout);
     } on Exception catch (e) {
       throw BackupException('S3에 연결하지 못했어요: $e');
     }

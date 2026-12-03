@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:announcer_app/account/account_config.dart';
@@ -12,6 +13,10 @@ class FakeBackupStore implements BackupStore {
   Uint8List? data;
   bool fail = false;
   int calls = 0;
+  int deletes = 0;
+
+  /// 있으면 write가 이 신호를 기다린다 (백업이 오래 걸리는 상황).
+  Completer<void>? gate;
 
   void _check() {
     calls++;
@@ -27,12 +32,14 @@ class FakeBackupStore implements BackupStore {
   @override
   Future<void> write(Uint8List d) async {
     _check();
+    await gate?.future;
     data = d;
   }
 
   @override
   Future<void> delete() async {
     _check();
+    deletes++;
     data = null;
   }
 }
@@ -65,6 +72,7 @@ class FakeSignIn implements ProviderSignIn {
   bool cancel = false;
   bool fail = false;
   bool signedOut = false;
+  bool restoreThrows = false;
   int calls = 0;
 
   SignInResult get _result => const SignInResult(
@@ -81,7 +89,10 @@ class FakeSignIn implements ProviderSignIn {
   }
 
   @override
-  Future<SignInResult?> restore() async => signedOut ? null : _result;
+  Future<SignInResult?> restore() async {
+    if (restoreThrows) throw Exception('offline');
+    return signedOut ? null : _result;
+  }
 
   @override
   Future<void> signOut() async => signedOut = true;
@@ -92,6 +103,8 @@ class FakeConnector implements CloudConnector {
   final FakeBackupStore store;
 
   @override
-  Future<CloudSession> connect(IdentityLogin login) async =>
-      CloudSession(identityId: 'ap-northeast-2:who', store: store);
+  Future<CloudSession> connect(
+    IdentityLogin login, {
+    Future<IdentityLogin?> Function()? relogin,
+  }) async => CloudSession(identityId: 'ap-northeast-2:who', store: store);
 }

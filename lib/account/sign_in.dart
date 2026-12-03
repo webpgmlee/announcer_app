@@ -6,6 +6,7 @@ import 'package:kakao_flutter_sdk_user/kakao_flutter_sdk_user.dart';
 
 import 'account_config.dart';
 import 'cognito.dart';
+import 's3_backup_store.dart';
 
 /// 로그인 한 번의 결과: Cognito에 보여 줄 증명과 화면에 보여 줄 이름·사진(백업에는 넣지 않음).
 class SignInResult {
@@ -122,7 +123,8 @@ class KakaoProviderSignIn implements ProviderSignIn {
     try {
       // ID 토큰은 금방 만료되므로 새로 받는다.
       return await _result(await AuthApi.instance.refreshToken());
-    } on Exception {
+    } on KakaoAuthException {
+      // 리프레시 토큰이 만료·취소됨: 다시 로그인해야 한다. 네트워크 오류는 그대로 던져 로그인 상태를 지킨다.
       return null;
     }
   }
@@ -185,8 +187,10 @@ class NaverProviderSignIn implements ProviderSignIn {
         name: account.nickname ?? account.name,
         photo: account.profileImage,
       );
-    } on Exception {
-      return null;
+    } on BackupException catch (e) {
+      // 네이버가 토큰을 거절(401)했으면 다시 로그인해야 한다. 연결 오류는 그대로 던져 로그인 상태를 지킨다.
+      if (e.message.contains('(401)')) return null;
+      rethrow;
     }
   }
 
