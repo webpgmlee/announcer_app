@@ -63,3 +63,6 @@ assets/models/*.bin
 
 # 화면 미리보기 이미지
 tool/preview/out/
+
+# 계정 백업 키 (공개 저장소에 올리지 않음). 예시: config/keys.example.json
+config/keys.json

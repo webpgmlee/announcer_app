@@ -1,0 +1,11 @@
+{
+  "kakaoNativeAppKey": "",
+  "naverClientId": "",
+  "naverClientSecret": "",
+  "naverClientName": "My Diction",
+  "googleServerClientId": "",
+  "cognitoIdentityPoolId": "",
+  "cognitoRegion": "ap-northeast-2",
+  "s3Bucket": "",
+  "naverAuthFunctionUrl": ""
+}

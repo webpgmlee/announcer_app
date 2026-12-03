@@ -1,14 +1,17 @@
 // 출시 전 점검. lib/와 pubspec.yaml에서 아래를 찾으면 실패한다.
 // - 과장 문구: "발음 점수", "발음 채점" (스펙 4장: 할 수 없는 걸 하는 척하지 않는다)
-// - 금지 패키지: firebase, azure, http (서버·분석 SDK 없음, B 기능 코드 미포함)
+// - 금지 패키지: firebase, azure (분석·서버 SDK 없음)
+// - 네트워크 패키지(http, aws_signature_v4, aws_common)는 계정 백업 코드(lib/account/)에서만 쓴다
 //
 // 실행: dart run tool/check_release.dart
 import 'dart:io';
 
 const forbiddenPhrases = ['발음 점수', '발음 채점'];
 
-bool isForbiddenPackage(String name) =>
-    name.contains('firebase') || name.contains('azure') || name == 'http';
+bool isForbiddenPackage(String name) => name.contains('firebase') || name.contains('azure');
+
+/// 계정 백업 코드(lib/account/) 밖에서는 쓰면 안 되는 네트워크 패키지.
+const networkPackages = ['http', 'aws_signature_v4', 'aws_common'];
 
 final _import = RegExp(r'''^\s*(?:import|export)\s+['"]package:([A-Za-z0-9_]+)/''');
 
@@ -37,6 +40,9 @@ List<String> findViolations(Directory root) {
         if (m != null && isForbiddenPackage(m[1]!)) {
           out.add('${rel(f)}:${i + 1}: 금지 패키지 package:${m[1]}/');
         }
+        if (m != null && networkPackages.contains(m[1]) && !rel(f).startsWith('lib/account/')) {
+          out.add('${rel(f)}:${i + 1}: 금지 위치의 네트워크 import package:${m[1]}/ (lib/account/ 안에서만)');
+        }
       }
     }
   }
@@ -60,7 +66,7 @@ List<String> findViolations(Directory root) {
     }
   }
 
-  // 다른 패키지가 끌고 들어온 firebase·azure도 막는다 (http는 간접 의존이 흔해 제외).
+  // 다른 패키지가 끌고 들어온 firebase·azure도 막는다.
   final lock = File('${root.path}/pubspec.lock');
   if (lock.existsSync()) {
     final lines = lock.readAsLinesSync();

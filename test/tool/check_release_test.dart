@@ -37,7 +37,7 @@ dev_dependencies:
     expect(v.first, contains('발음 점수'));
   });
 
-  test('금지 패키지 import를 찾는다 (firebase, azure, http)', () {
+  test('금지 패키지 import를 찾는다 (firebase, azure, 계정 폴더 밖의 http)', () {
     File('${root.path}/lib/screens/b.dart').writeAsStringSync('''
 import 'package:firebase_core/firebase_core.dart';
 import 'package:http/http.dart' as http;
@@ -51,7 +51,20 @@ import 'package:http_parser/http_parser.dart';
     expect(v.where((e) => e.contains('http_parser')), isEmpty);
   });
 
-  test('pubspec 의존성의 금지 패키지를 찾는다', () {
+  test('네트워크 패키지(http, aws_signature_v4)는 lib/account/ 안에서만 쓸 수 있다', () {
+    Directory('${root.path}/lib/account').createSync(recursive: true);
+    File('${root.path}/lib/account/s3.dart').writeAsStringSync('''
+import 'package:http/http.dart' as http;
+import 'package:aws_signature_v4/aws_signature_v4.dart';
+''');
+    File('${root.path}/lib/screens/c.dart')
+        .writeAsStringSync("import 'package:aws_signature_v4/aws_signature_v4.dart';\n");
+    final v = findViolations(root);
+    expect(v.where((e) => e.startsWith('lib/account/')), isEmpty);
+    expect(v.where((e) => e.contains('lib/screens/c.dart')), hasLength(1));
+  });
+
+  test('pubspec 의존성의 금지 패키지를 찾는다 (http는 허용)', () {
     File('${root.path}/pubspec.yaml').writeAsStringSync('''
 name: demo
 dependencies:
@@ -64,7 +77,8 @@ dev_dependencies:
     sdk: flutter
 ''');
     final v = findViolations(root);
-    expect(v.where((e) => e.contains('pubspec.yaml')), hasLength(2));
+    expect(v.where((e) => e.contains('pubspec.yaml')), hasLength(1));
+    expect(v.single, contains('firebase_analytics'));
   });
 
   test('실제 저장소는 통과한다', () {
