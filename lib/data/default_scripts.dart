@@ -6,6 +6,7 @@ import 'script_repository.dart';
 /// 처음 설치했을 때 넣어 두는 기본 연습 원고 (사용자가 준 연습용 뉴스 대본).
 final defaultScripts = [
   Script(
+    uid: 'default-heavy-rain',
     title: '기상이변으로 인한 폭우 피해',
     category: '뉴스',
     difficulty: 1,

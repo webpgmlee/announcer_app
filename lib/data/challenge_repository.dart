@@ -1,6 +1,7 @@
 import 'package:sqflite/sqflite.dart';
 
 import '../analysis/diction_score.dart';
+import 'sync_meta.dart';
 
 /// 도전 키: 잰말놀이는 `twister:<아이디>`, 원고는 `script:<원고 번호>`.
 String twisterKey(String id) => 'twister:$id';
@@ -13,7 +14,9 @@ class ChallengeRepository {
   ChallengeRepository(this._db);
   final Database _db;
 
-  Future<void> add(String key, DictionScore s, {DateTime? at}) => _db.insert('challenge_results', {
+  Future<void> add(String key, DictionScore s, {DateTime? at}) async {
+    await _db.insert('challenge_results', {
+        'uid': newUid(),
         'challenge_key': key,
         'score': s.total,
         'accuracy': s.accuracy,
@@ -21,6 +24,8 @@ class ChallengeRepository {
         'stars': s.stars,
         'created_at': (at ?? DateTime.now()).millisecondsSinceEpoch,
       });
+    await markChanged(_db);
+  }
 
   /// 도전마다 최고 점수와 그때의 별.
   Future<Map<String, ChallengeBest>> best() async {

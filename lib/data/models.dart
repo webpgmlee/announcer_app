@@ -17,6 +17,7 @@ class Script {
     this.folderId,
     this.completedAt,
     this.language,
+    this.uid,
     required this.createdAt,
   });
 
@@ -35,6 +36,9 @@ class Script {
 
   /// 원고 언어. 저장할 때 비어 있으면 본문 글자로 정한다([detectLanguage]).
   final ScriptLanguage? language;
+
+  /// 폰마다 같은 고유 번호 (다른 폰과 맞추기). 저장할 때 비어 있으면 새로 만든다.
+  final String? uid;
   final DateTime createdAt;
 
   /// 진행·비교·측정에 쓰는 언어. 정해진 값이 없으면 본문으로 판별한다.
@@ -43,8 +47,11 @@ class Script {
 
 /// 원고를 묶는 폴더 (폴더 안의 폴더는 없다).
 class Folder {
-  const Folder({this.id, required this.name, required this.createdAt});
+  const Folder({this.id, required this.name, required this.createdAt, this.uid});
   final int? id;
+  /// 폰마다 같은 고유 번호 (다른 폰과 맞추기). 저장할 때 비어 있으면 새로 만든다.
+  final String? uid;
+
   final String name;
   final DateTime createdAt;
 }
@@ -60,6 +67,7 @@ class PracticeSession {
     required this.pitch,
     this.marks,
     this.transcript,
+    this.uid,
     required this.createdAt,
   });
 
@@ -76,6 +84,8 @@ class PracticeSession {
   /// 인식된 글. 인식이 끝나기 전에는 null.
   final String? transcript;
   final DateTime createdAt;
+  /// 폰마다 같은 고유 번호 (다른 폰과 맞추기). 저장할 때 비어 있으면 새로 만든다.
+  final String? uid;
 }
 
 /// 메모 종류. 화면에는 [label]로 보인다.
@@ -98,6 +108,7 @@ class Memo {
     required this.kind,
     required this.text,
     required this.createdAt,
+    this.uid,
   });
 
   final int? id;
@@ -106,6 +117,8 @@ class Memo {
   final MemoKind kind;
   final String text;
   final DateTime createdAt;
+  /// 폰마다 같은 고유 번호 (다른 폰과 맞추기). 저장할 때 비어 있으면 새로 만든다.
+  final String? uid;
 }
 
 // JSON 열 변환. 음높이는 [밀리초, Hz|null] 쌍으로 짧게 저장한다.

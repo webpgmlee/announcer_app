@@ -7,6 +7,7 @@ import 'package:sqflite/sqflite.dart';
 import '../analysis/compare.dart';
 import 'models.dart';
 import 'practice_state.dart';
+import 'sync_meta.dart';
 
 class SessionRepository {
   SessionRepository(this._db);
@@ -18,7 +19,8 @@ class SessionRepository {
     return Directory(p.join(docs.path, 'recordings')).create(recursive: true);
   }
 
-  Future<int> add(PracticeSession s) => _db.insert('sessions', {
+  Future<int> add(PracticeSession s) async {
+    final id = await _db.insert('sessions', {
         'script_id': s.scriptId,
         'audio_path': s.audioPath,
         'elapsed_ms': s.elapsed.inMilliseconds,
@@ -27,18 +29,24 @@ class SessionRepository {
         'marks_json': s.marks == null ? null : encodeMarks(s.marks!),
         'transcript': s.transcript,
         'created_at': s.createdAt.millisecondsSinceEpoch,
+        'uid': s.uid ?? newUid(),
       });
+    await markChanged(_db);
+    return id;
+  }
 
-  Future<void> updateMarks(int id, List<WordMark> marks, {String? transcript}) =>
-      _db.update(
-        'sessions',
-        {
-          'marks_json': encodeMarks(marks),
-          'transcript': ?transcript,
-        },
-        where: 'id = ?',
-        whereArgs: [id],
-      );
+  Future<void> updateMarks(int id, List<WordMark> marks, {String? transcript}) async {
+    await _db.update(
+      'sessions',
+      {
+        'marks_json': encodeMarks(marks),
+        'transcript': ?transcript,
+      },
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+    await markChanged(_db);
+  }
 
   Future<List<PracticeSession>> forScript(int scriptId) async {
     final rows = await _db.query('sessions',
@@ -70,11 +78,13 @@ class SessionRepository {
   /// 기록과 오디오 파일을 함께 지운다.
   Future<void> delete(int id) async {
     final rows = await _db.query('sessions',
-        columns: ['audio_path'], where: 'id = ?', whereArgs: [id]);
+        columns: ['audio_path', 'uid'], where: 'id = ?', whereArgs: [id]);
     await _db.delete('sessions', where: 'id = ?', whereArgs: [id]);
     for (final r in rows) {
       await _deleteFile(r['audio_path'] as String);
+      if (r['uid'] != null) await recordDeletion(_db, 'sessions', r['uid'] as String);
     }
+    await markChanged(_db);
   }
 
   /// 원고 하나의 기록과 오디오를 모두 지운다.
@@ -102,5 +112,6 @@ class SessionRepository {
             : decodeMarks(r['marks_json'] as String),
         transcript: r['transcript'] as String?,
         createdAt: DateTime.fromMillisecondsSinceEpoch(r['created_at'] as int),
+        uid: r['uid'] as String?,
       );
 }

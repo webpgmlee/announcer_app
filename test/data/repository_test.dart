@@ -4,6 +4,8 @@ import 'package:announcer_app/analysis/compare.dart';
 import 'package:announcer_app/analysis/language.dart';
 import 'package:announcer_app/analysis/pitch.dart';
 import 'package:announcer_app/data/database.dart';
+import 'package:announcer_app/data/default_scripts.dart';
+import 'package:announcer_app/data/news_library.dart';
 import 'package:announcer_app/data/models.dart';
 import 'package:announcer_app/data/script_repository.dart';
 import 'package:announcer_app/data/session_repository.dart';
@@ -231,5 +233,36 @@ void main() {
       await repo.duplicate(s);
       expect((await repo.all()).every((x) => x.language == ScriptLanguage.en), isTrue);
     });
+  });
+
+  test('v8 DB를 v9로 올리면 모든 행에 uid가 붙고, 기본 원고·폴더는 정해진 uid를 받는다', () async {
+    final path = p.join(tmp.path, 'upgrade8.db');
+    final v8 = await openAppDatabase(path, factory: databaseFactoryFfi, version: 8);
+    Future<void> addScript(String title, String body) => v8.insert('scripts', {
+          'title': title,
+          'body': body,
+          'is_premium': 0,
+          'created_at': DateTime(2026).millisecondsSinceEpoch,
+        });
+    await addScript(newsLibrary[0].title, newsLibrary[0].body);
+    await addScript(defaultScripts.first.title, defaultScripts.first.body);
+    await addScript('내 원고', '직접 쓴 원고');
+    for (final name in ['경제', '내 폴더']) {
+      await v8.insert('folders', {'name': name, 'created_at': 0});
+    }
+    await v8.close();
+
+    final v9 = await openAppDatabase(path, factory: databaseFactoryFfi);
+    final byTitle = {for (final r in await v9.query('scripts')) r['title']: r};
+    expect(byTitle[newsLibrary[0].title]!['uid'], 'news-0');
+    expect(byTitle[defaultScripts.first.title]!['uid'], 'default-heavy-rain');
+    expect(byTitle['내 원고']!['uid'], isNotNull);
+    expect(byTitle['내 원고']!['uid'], isNot(startsWith('news-')));
+    expect(byTitle['내 원고']!['updated_at'], byTitle['내 원고']!['created_at']);
+    final folderUids = {for (final r in await v9.query('folders')) r['name']: r['uid']};
+    expect(folderUids['경제'], 'folder-경제');
+    expect(folderUids['내 폴더'], isNotNull);
+    expect(await v9.query('deletions'), isEmpty);
+    await v9.close();
   });
 }
