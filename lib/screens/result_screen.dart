@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
@@ -78,10 +79,16 @@ class _ResultViewState extends State<ResultView> {
   Duration? _position;
   bool _playing = false;
 
+  bool get _hasAudio {
+    final path = widget.session?.audioPath ?? '';
+    return path.isNotEmpty && File(path).existsSync();
+  }
+
   @override
   void initState() {
     super.initState();
-    if (widget.playerFactory != null && widget.session != null) {
+    // 다른 폰에서 불러온 기록처럼 녹음 파일이 이 폰에 없으면 재생기를 만들지 않는다.
+    if (widget.playerFactory != null && _hasAudio) {
       final player = _player = widget.playerFactory!();
       _posSub = player.position.listen((p) => setState(() => _position = p));
       _playSub = player.playing.listen((v) => setState(() => _playing = v));
@@ -181,7 +188,9 @@ class _ResultViewState extends State<ResultView> {
             children: [
               Text('억양', style: theme.textTheme.titleMedium),
               const Spacer(),
-              if (_player != null)
+              if (widget.session != null && !_hasAudio)
+                Text('이 폰에 녹음 파일이 없어요', style: theme.textTheme.bodySmall)
+              else if (_player != null)
                 IconButton.filledTonal(
                   onPressed: _togglePlay,
                   icon: Icon(_playing ? Icons.pause_rounded : Icons.play_arrow_rounded),

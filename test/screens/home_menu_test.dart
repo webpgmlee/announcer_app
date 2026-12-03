@@ -190,6 +190,8 @@ void main() {
 
     await tester.tap(find.byTooltip('설정'));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('다크'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('다크'));
     await tester.pumpAndSettle();
 

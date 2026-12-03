@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:announcer_app/account/backup_service.dart';
 import 'package:announcer_app/account/s3_backup_store.dart';
@@ -12,35 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-/// 메모리에 백업 파일 하나를 들고 있는 가짜 저장소. [fail]이면 모든 호출이 실패한다.
-class FakeBackupStore implements BackupStore {
-  Uint8List? data;
-  bool fail = false;
-  int calls = 0;
-
-  void _check() {
-    calls++;
-    if (fail) throw const BackupException('offline');
-  }
-
-  @override
-  Future<Uint8List?> read() async {
-    _check();
-    return data;
-  }
-
-  @override
-  Future<void> write(Uint8List d) async {
-    _check();
-    data = d;
-  }
-
-  @override
-  Future<void> delete() async {
-    _check();
-    data = null;
-  }
-}
+import 'fakes.dart';
 
 void main() {
   sqfliteFfiInit();

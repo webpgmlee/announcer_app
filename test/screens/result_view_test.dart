@@ -1,6 +1,7 @@
 import 'package:announcer_app/analysis/compare.dart';
 import 'package:announcer_app/analysis/intonation.dart';
 import 'package:announcer_app/analysis/pitch.dart';
+import 'package:announcer_app/audio/player.dart';
 import 'package:announcer_app/data/models.dart';
 import 'package:announcer_app/practice/practice_controller.dart';
 import 'package:announcer_app/screens/result_screen.dart';
@@ -107,4 +108,40 @@ void main() {
     expect(find.textContaining('점수'), findsNothing);
     expect(find.textContaining('채점'), findsNothing);
   });
+
+  testWidgets('녹음 파일이 없는 기록(다른 폰에서 불러옴)은 재생 버튼 대신 안내를 보여준다', (tester) async {
+    await pump(
+        tester,
+        ResultView(
+          script: script,
+          session: PracticeSession(
+            id: 4,
+            scriptId: 1,
+            audioPath: '',
+            elapsed: const Duration(seconds: 30),
+            syllablesPerMinute: 300,
+            pitch: session.pitch,
+            createdAt: DateTime(2026),
+          ),
+          intonation: intonation,
+          status: ResultStatus.complete,
+          playerFactory: SilentPlayer.new,
+        ));
+    expect(find.byTooltip('다시 듣기'), findsNothing);
+    expect(find.text('이 폰에 녹음 파일이 없어요'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+}
+
+class SilentPlayer implements Player {
+  @override
+  Future<void> play(String path) async {}
+  @override
+  Future<void> pause() async {}
+  @override
+  Stream<Duration> get position => const Stream.empty();
+  @override
+  Stream<bool> get playing => const Stream.empty();
+  @override
+  Future<void> dispose() async {}
 }

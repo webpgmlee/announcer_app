@@ -1,15 +1,12 @@
 import 'package:announcer_app/account/account_config.dart';
 import 'package:announcer_app/account/account_controller.dart';
 import 'package:announcer_app/account/backup_service.dart';
-import 'package:announcer_app/account/cognito.dart';
-import 'package:announcer_app/account/sign_in.dart';
 import 'package:announcer_app/data/models.dart';
-import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../helpers.dart';
-import 'backup_service_test.dart' show FakeBackupStore;
+import 'fakes.dart';
 
 void main() {
   late TestStore store;
@@ -145,62 +142,4 @@ void main() {
     expect(cloud.data, isNull);
     expect(c.read(accountProvider).message, '계정 백업을 지웠어요');
   });
-}
-
-/// 가짜 로그인 방식들과 가짜 클라우드 연결.
-class FakeAccount {
-  FakeAccount(this.cloud);
-  final FakeBackupStore cloud;
-  final signIns = {for (final p in AuthProvider.values) p: FakeSignIn(p)};
-
-  static const config = AccountConfig(
-    kakaoNativeAppKey: 'k',
-    cognitoIdentityPoolId: 'pool',
-    cognitoRegion: 'ap-northeast-2',
-    s3Bucket: 'bucket',
-  );
-
-  List<Override> get overrides => [
-    accountConfigProvider.overrideWithValue(config),
-    signInsProvider.overrideWithValue(signIns),
-    cloudConnectorProvider.overrideWithValue(FakeConnector(cloud)),
-  ];
-}
-
-class FakeSignIn implements ProviderSignIn {
-  FakeSignIn(this.provider);
-  @override
-  final AuthProvider provider;
-  bool cancel = false;
-  bool fail = false;
-  bool signedOut = false;
-  int calls = 0;
-
-  SignInResult get _result => const SignInResult(
-    login: OidcLogin(issuer: 'kauth.kakao.com', idToken: 'tok'),
-    displayName: '홍길동',
-  );
-
-  @override
-  Future<SignInResult> signIn() async {
-    calls++;
-    if (cancel) throw const SignInCancelled();
-    if (fail) throw Exception('네트워크');
-    return _result;
-  }
-
-  @override
-  Future<SignInResult?> restore() async => signedOut ? null : _result;
-
-  @override
-  Future<void> signOut() async => signedOut = true;
-}
-
-class FakeConnector implements CloudConnector {
-  FakeConnector(this.store);
-  final FakeBackupStore store;
-
-  @override
-  Future<CloudSession> connect(IdentityLogin login) async =>
-      CloudSession(identityId: 'ap-northeast-2:who', store: store);
 }

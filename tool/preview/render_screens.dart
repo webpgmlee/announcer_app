@@ -17,6 +17,9 @@ import 'package:announcer_app/screens/challenge_screen.dart';
 import 'package:announcer_app/screens/folder_manage_screen.dart';
 import 'package:announcer_app/screens/home_menu.dart';
 import 'package:announcer_app/screens/settings_screen.dart';
+import 'package:announcer_app/screens/privacy_policy_screen.dart';
+import 'package:announcer_app/account/account_config.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:announcer_app/screens/splash_screen.dart';
 import 'package:announcer_app/screens/practice_pick_screen.dart';
 import 'package:announcer_app/screens/record_screen.dart';
@@ -33,6 +36,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../test/account/fakes.dart';
 import '../../test/helpers.dart';
 
 const _flutterFonts =
@@ -82,12 +86,12 @@ void main() {
   tearDown(() => store.close());
 
   Future<void> shoot(WidgetTester tester, Widget screen, String name,
-      {Future<void> Function()? before, bool dark = false}) async {
+      {Future<void> Function()? before, bool dark = false, List<Override> extra = const []}) async {
     tester.view.physicalSize = const Size(1170, 2532);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(ProviderScope(
-      overrides: store.overrides,
+      overrides: [...store.overrides, ...extra],
       child: RepaintBoundary(
         key: const ValueKey('shot'),
         child: MaterialApp(
@@ -287,5 +291,25 @@ void main() {
     await shoot(tester, const PerfectDictionScreen(), '18_perfect_locked', before: () async {
       await tester.drag(find.byKey(const ValueKey('twister-list')), const Offset(0, -520));
     });
+  });
+
+  testWidgets('19 설정 - 로그인 후', (tester) async {
+    final fake = FakeAccount(FakeBackupStore(),
+        config: const AccountConfig(
+          kakaoNativeAppKey: 'k',
+          googleServerClientId: 'g',
+          cognitoIdentityPoolId: 'p',
+          cognitoRegion: 'ap-northeast-2',
+          s3Bucket: 'b',
+        ));
+    await shoot(tester, const SettingsScreen(), '19a_settings_signed_out', extra: fake.overrides);
+    await shoot(tester, const SettingsScreen(), '19b_settings_signed_in', extra: fake.overrides,
+        before: () async {
+      await tester.tap(find.text('카카오로 시작하기'));
+    });
+  });
+
+  testWidgets('20 개인정보처리방침', (tester) async {
+    await shoot(tester, const PrivacyPolicyScreen(), '20_privacy');
   });
 }

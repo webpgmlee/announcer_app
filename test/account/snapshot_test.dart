@@ -288,10 +288,11 @@ void main() {
   test('원고 도전 기록은 원고 uid로 이어져 이 폰의 원고 키로 들어온다', () async {
     for (final p in [a, b]) {
       // 폰마다 정수 번호가 다르게 되도록 A에는 원고 하나를 먼저 넣는다.
-      if (p == a)
+      if (p == a) {
         await p.scripts.add(
           Script(title: '먼저', body: '가', createdAt: DateTime(2026)),
         );
+      }
       await p.scripts.add(
         Script(
           uid: 'ch',

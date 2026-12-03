@@ -2,13 +2,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../account/account_config.dart';
+import '../account/account_controller.dart';
 import '../data/challenge_repository.dart';
 import '../data/models.dart';
 import '../data/twisters.dart';
 import '../providers.dart';
 import '../theme.dart';
+import '../widgets/sign_in_buttons.dart';
+import 'privacy_policy_screen.dart';
 
-/// 설정: 내 연습 요약(마이), 화면 테마(기기 설정에 맞춤·라이트·다크), 개인정보 안내.
+/// 설정: 계정(로그인·백업), 내 연습 요약(마이), 화면 테마(기기 설정에 맞춤·라이트·다크), 개인정보.
 /// 메인 화면 오른쪽 위 설정 버튼으로 연다.
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -27,6 +31,20 @@ class SettingsScreen extends ConsumerWidget {
     final best = ref.watch(challengeBestProvider).value ?? const <String, ChallengeBest>{};
     final stars = twisters.fold(0, (a, t) => a + (best[twisterKey(t.id)]?.stars ?? 0));
     final mode = ref.watch(themeModeProvider);
+
+    // 계정 안내 글은 아래에 잠깐 띄우고, 로그인 직후 원격 백업이 있으면 합칠지 묻는다.
+    ref.listen(accountProvider, (prev, next) {
+      final msg = next.message;
+      if (msg != null && msg != prev?.message) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(msg)));
+        ref.read(accountProvider.notifier).clearMessage();
+      }
+      if (next.askRestore && !(prev?.askRestore ?? false)) {
+        _askRestore(context, ref);
+      }
+    });
 
     Widget section(String title) => Padding(
           padding: const EdgeInsets.fromLTRB(4, 24, 4, 10),
@@ -77,6 +95,8 @@ class SettingsScreen extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
         children: [
+          section('계정'),
+          const _AccountSection(),
           section('내 연습'),
           Row(
             children: [
@@ -113,12 +133,169 @@ class SettingsScreen extends ConsumerWidget {
             ListTile(
               shape: const RoundedRectangleBorder(),
               leading: Icon(Icons.lock_outline_rounded, color: p.ink),
-              title: const Text('녹음과 음성 인식은 폰 안에서만'),
-              subtitle: Text('녹음과 결과를 폰 밖으로 보내지 않아요', style: TextStyle(color: p.muted)),
+              title: const Text('녹음 소리와 음성 인식은 폰 안에서만 처리해요.'),
+              subtitle: Text('로그인하면 원고와 연습 기록(글·수치)을 내 계정 백업에 저장해요.',
+                  style: TextStyle(color: p.muted)),
+            ),
+            ListTile(
+              shape: const RoundedRectangleBorder(),
+              leading: Icon(Icons.policy_outlined, color: p.ink),
+              title: const Text('개인정보처리방침'),
+              trailing: Icon(Icons.chevron_right_rounded, color: p.muted),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const PrivacyPolicyScreen()),
+              ),
             ),
           ]),
         ],
       ),
     );
+  }
+
+  static Future<void> _askRestore(BuildContext context, WidgetRef ref) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        content: const Text('백업을 불러와 이 폰 기록과 합칠까요?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('나중에')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('합치기')),
+        ],
+      ),
+    );
+    final n = ref.read(accountProvider.notifier);
+    ok == true ? await n.restore() : await n.declineRestore();
+  }
+}
+
+/// 설정 맨 위 계정 칸: 로그인 전에는 로그인 버튼, 로그인 뒤에는 이름·마지막 백업과 백업 버튼.
+class _AccountSection extends ConsumerWidget {
+  const _AccountSection();
+
+  static String _time(DateTime t) =>
+      '${t.month.toString().padLeft(2, '0')}.${t.day.toString().padLeft(2, '0')} '
+      '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = context.palette;
+    final s = ref.watch(accountProvider);
+    final config = ref.watch(accountConfigProvider);
+    final n = ref.read(accountProvider.notifier);
+
+    final card = BoxDecoration(
+      color: p.surface,
+      borderRadius: BorderRadius.circular(20),
+      border: Border.all(color: p.border),
+    );
+
+    if (!s.signedIn) {
+      return Container(
+        decoration: card,
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('로그인하면 원고와 연습 기록을 내 계정에 백업해요 (녹음 소리 제외)',
+                style: TextStyle(color: p.muted, height: 1.5)),
+            const SizedBox(height: 14),
+            for (final provider in AuthProvider.values) ...[
+              SignInButton(
+                provider: provider,
+                ready: config.isReady(provider) && !s.busy,
+                onTap: () => n.signIn(provider),
+              ),
+              const SizedBox(height: 8),
+            ],
+            if (s.busy) const LinearProgressIndicator(),
+          ],
+        ),
+      );
+    }
+
+    final photo = s.photoUrl;
+    return Container(
+      decoration: card,
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              CircleAvatar(
+                radius: 22,
+                backgroundColor: p.line,
+                foregroundImage: photo == null || photo.isEmpty ? null : NetworkImage(photo),
+                child: Icon(Icons.person_outline_rounded, color: p.muted),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${(s.name ?? '').isEmpty ? '내 계정' : s.name} · ${s.provider!.label}',
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      s.lastBackupAt == null ? '아직 백업하지 않았어요' : '마지막 백업 ${_time(s.lastBackupAt!)}',
+                      style: TextStyle(fontSize: 13, color: p.muted),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: s.busy ? null : n.backupNow,
+                  icon: const Icon(Icons.cloud_upload_outlined, size: 18),
+                  label: const Text('지금 백업'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: s.busy ? null : n.restore,
+                  icon: const Icon(Icons.cloud_download_outlined, size: 18),
+                  label: const Text('백업 불러오기'),
+                ),
+              ),
+            ],
+          ),
+          if (s.busy) ...[const SizedBox(height: 10), const LinearProgressIndicator()],
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              TextButton(onPressed: s.busy ? null : n.signOut, child: const Text('로그아웃')),
+              const Spacer(),
+              TextButton(
+                style: TextButton.styleFrom(foregroundColor: p.red),
+                onPressed: s.busy ? null : () => _confirmDelete(context, ref),
+                child: const Text('백업 지우기'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  static Future<void> _confirmDelete(BuildContext context, WidgetRef ref) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        content: const Text('계정 백업을 지울까요? 이 폰 기록은 그대로 남아요.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('취소')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('지우기')),
+        ],
+      ),
+    );
+    if (ok == true) await ref.read(accountProvider.notifier).deleteBackup();
   }
 }
