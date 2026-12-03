@@ -1,3 +1,15 @@
+// 계정 로그인 키 (config/keys.json, git에 올리지 않음). 없으면 빈 값으로 빌드되고 로그인은 "준비 중".
+val accountKeys: Map<String, String> = run {
+    val f = rootProject.file("../config/keys.json")
+    if (!f.exists()) emptyMap()
+    else {
+        @Suppress("UNCHECKED_CAST")
+        val m = groovy.json.JsonSlurper().parse(f) as Map<String, Any?>
+        m.mapValues { (_, v) -> v?.toString() ?: "" }
+    }
+}
+fun accountKey(name: String) = accountKeys[name].orEmpty()
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
@@ -29,6 +41,11 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        val kakaoKey = accountKey("kakaoNativeAppKey")
+        manifestPlaceholders["kakaoScheme"] = if (kakaoKey.isEmpty()) "kakao-not-configured" else "kakao" + kakaoKey
+        manifestPlaceholders["naverClientId"] = accountKey("naverClientId")
+        manifestPlaceholders["naverClientSecret"] = accountKey("naverClientSecret")
+        manifestPlaceholders["naverClientName"] = accountKey("naverClientName").ifEmpty { "My Diction" }
     }
 
     buildTypes {
@@ -36,6 +53,7 @@ android {
             // TODO: Add your own signing config for the release build.
             // Signing with the debug keys for now, so `flutter run --release` works.
             signingConfig = signingConfigs.getByName("debug")
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
 }

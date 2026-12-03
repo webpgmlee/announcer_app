@@ -1,0 +1,187 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  My Diction 계정 백업 - 비공개 S3 버킷, Cognito Identity Pool(구글·카카오 OIDC, 네이버 개발자 인증),
+  사람마다 자기 폴더(private/<identityId>/)만 읽고 쓰는 역할, 네이버 토큰 확인 Lambda.
+  서울 리전(ap-northeast-2)에 올린다. 안내: docs/account-setup.md
+
+Parameters:
+  GoogleClientId:
+    Type: String
+    Description: 구글 OAuth "웹 애플리케이션" 클라이언트 ID (앱의 googleServerClientId와 같은 값)
+  KakaoAppKey:
+    Type: String
+    Description: 카카오 ID 토큰의 aud 값 (카카오 개발자 콘솔의 앱 키, docs/account-setup.md 참고)
+  KakaoThumbprint:
+    Type: String
+    Default: ''
+    Description: (선택) kauth.kakao.com 인증서 지문. 비우면 AWS가 확인한다.
+
+Conditions:
+  HasKakaoThumbprint: !Not [!Equals [!Ref KakaoThumbprint, '']]
+
+Resources:
+  BackupBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+
+  KakaoOidcProvider:
+    Type: AWS::IAM::OIDCProvider
+    Properties:
+      Url: https://kauth.kakao.com
+      ClientIdList:
+        - !Ref KakaoAppKey
+      ThumbprintList: !If [HasKakaoThumbprint, [!Ref KakaoThumbprint], !Ref AWS::NoValue]
+
+  IdentityPool:
+    Type: AWS::Cognito::IdentityPool
+    Properties:
+      IdentityPoolName: my_diction_backup
+      AllowUnauthenticatedIdentities: false
+      SupportedLoginProviders:
+        accounts.google.com: !Ref GoogleClientId
+      OpenIdConnectProviderARNs:
+        - !Ref KakaoOidcProvider
+      DeveloperProviderName: login.mydiction.naver
+
+  AuthenticatedRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: cognito-identity.amazonaws.com
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                cognito-identity.amazonaws.com:aud: !Ref IdentityPool
+              ForAnyValue:StringLike:
+                cognito-identity.amazonaws.com:amr: authenticated
+      Policies:
+        - PolicyName: own-backup-folder-only
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - s3:GetObject
+                  - s3:PutObject
+                  - s3:DeleteObject
+                Resource: !Sub 'arn:aws:s3:::${BackupBucket}/private/${!cognito-identity.amazonaws.com:sub}/*'
+
+  IdentityPoolRoles:
+    Type: AWS::Cognito::IdentityPoolRoleAttachment
+    Properties:
+      IdentityPoolId: !Ref IdentityPool
+      Roles:
+        authenticated: !GetAtt AuthenticatedRole.Arn
+
+  NaverAuthRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      Policies:
+        - PolicyName: developer-identity-only
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: cognito-identity:GetOpenIdTokenForDeveloperIdentity
+                Resource: !Sub 'arn:aws:cognito-identity:${AWS::Region}:${AWS::AccountId}:identitypool/${IdentityPool}'
+
+  NaverAuthFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      Runtime: nodejs20.x
+      Handler: index.handler
+      Timeout: 10
+      Role: !GetAtt NaverAuthRole.Arn
+      Environment:
+        Variables:
+          IDENTITY_POOL_ID: !Ref IdentityPool
+          DEVELOPER_PROVIDER: login.mydiction.naver
+      Code:
+        # infra/naver-auth/index.js와 같은 코드
+        ZipFile: |
+          const {
+            CognitoIdentityClient,
+            GetOpenIdTokenForDeveloperIdentityCommand,
+          } = require('@aws-sdk/client-cognito-identity');
+          const cognito = new CognitoIdentityClient({});
+          exports.handler = async (event) => {
+            const reply = (status, body) => ({
+              statusCode: status,
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(body),
+            });
+            try {
+              const raw = event.isBase64Encoded ? Buffer.from(event.body || '', 'base64').toString() : event.body;
+              const accessToken = JSON.parse(raw || '{}').accessToken;
+              if (!accessToken) return reply(400, { error: 'accessToken required' });
+              const me = await fetch('https://openapi.naver.com/v1/nid/me', {
+                headers: { Authorization: `Bearer ${accessToken}` },
+              });
+              if (!me.ok) return reply(401, { error: 'invalid naver token' });
+              const profile = await me.json();
+              const naverId = profile && profile.response && profile.response.id;
+              if (!naverId) return reply(401, { error: 'invalid naver token' });
+              const out = await cognito.send(new GetOpenIdTokenForDeveloperIdentityCommand({
+                IdentityPoolId: process.env.IDENTITY_POOL_ID,
+                Logins: { [process.env.DEVELOPER_PROVIDER]: naverId },
+              }));
+              return reply(200, { identityId: out.IdentityId, token: out.Token });
+            } catch (e) {
+              console.error(e);
+              return reply(500, { error: 'server error' });
+            }
+          };
+
+  NaverAuthFunctionUrl:
+    Type: AWS::Lambda::Url
+    Properties:
+      TargetFunctionArn: !Ref NaverAuthFunction
+      AuthType: NONE
+
+  NaverAuthUrlPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref NaverAuthFunction
+      Action: lambda:InvokeFunctionUrl
+      Principal: '*'
+      FunctionUrlAuthType: NONE
+
+  NaverAuthInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref NaverAuthFunction
+      Action: lambda:InvokeFunction
+      Principal: '*'
+
+Outputs:
+  IdentityPoolId:
+    Description: 앱 설정 cognitoIdentityPoolId
+    Value: !Ref IdentityPool
+  BucketName:
+    Description: 앱 설정 s3Bucket
+    Value: !Ref BackupBucket
+  NaverAuthFunctionUrl:
+    Description: 앱 설정 naverAuthFunctionUrl
+    Value: !GetAtt NaverAuthFunctionUrl.FunctionUrl
