@@ -13,6 +13,9 @@ import 'data/news_library.dart';
 import 'data/script_repository.dart';
 import 'data/session_repository.dart';
 import 'data/settings_repository.dart';
+import 'account/account_config.dart';
+
+import 'package:kakao_flutter_sdk_user/kakao_flutter_sdk_user.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -28,6 +31,11 @@ Future<void> main() async {
   await seedNewsLibrary(db, scripts, folders);
   final settings = SettingsRepository(db);
   final themeMode = await settings.themeMode();
+  // 카카오 로그인은 키가 있을 때만 준비한다 (없으면 설정 화면에서 "준비 중").
+  const config = AccountConfig.fromEnvironment;
+  if (config.kakaoNativeAppKey.isNotEmpty) {
+    KakaoSdk.init(nativeAppKey: config.kakaoNativeAppKey);
+  }
   runApp(
     ProviderScope(
       overrides: [
@@ -35,6 +43,7 @@ Future<void> main() async {
         scriptRepositoryProvider.overrideWithValue(scripts),
         memoRepositoryProvider.overrideWithValue(MemoRepository(db)),
         folderRepositoryProvider.overrideWithValue(folders),
+        databaseProvider.overrideWithValue(db),
         settingsRepositoryProvider.overrideWithValue(settings),
         initialThemeModeProvider.overrideWithValue(themeMode),
         challengeRepositoryProvider.overrideWithValue(ChallengeRepository(db)),

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'account/account_controller.dart';
 import 'providers.dart';
 import 'screens/home_menu.dart';
 import 'screens/splash_screen.dart';
@@ -11,11 +12,35 @@ import 'theme.dart';
 
 export 'providers.dart';
 
-class AnnouncerApp extends ConsumerWidget {
+class AnnouncerApp extends ConsumerStatefulWidget {
   const AnnouncerApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => MaterialApp(
+  ConsumerState<AnnouncerApp> createState() => _AnnouncerAppState();
+}
+
+class _AnnouncerAppState extends ConsumerState<AnnouncerApp> {
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    // 계정 상태를 만들어 두면, 전에 로그인했을 때 창 없이 다시 로그인한다.
+    ref.read(accountProvider);
+    // 앱이 뒤로 가면(다른 앱으로, 화면 끔) 바뀐 기록을 계정에 백업한다. 로그인 전에는 아무것도 하지 않는다.
+    _lifecycle = AppLifecycleListener(
+      onPause: () => ref.read(accountProvider.notifier).autoBackup(),
+    );
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
     title: 'My Diction',
     debugShowCheckedModeBanner: false,
     theme: buildTheme(Brightness.light),

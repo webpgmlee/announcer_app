@@ -1,6 +1,7 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart' show ThemeMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:sqflite/sqflite.dart' show Database;
 
 import 'analysis/diction_score.dart';
 import 'analysis/language.dart';
@@ -20,6 +21,9 @@ import 'speech/transcriber.dart';
 import 'speech/whisper_transcriber.dart';
 
 /// main()에서 DB를 연 뒤 ProviderScope overrides로 넣는다.
+/// 앱 DB (계정 백업이 기록 전체를 읽고 합칠 때 쓴다). main()에서 넣는다.
+final databaseProvider = Provider<Database>((ref) => throw UnimplementedError());
+
 final scriptRepositoryProvider = Provider<ScriptRepository>(
   (ref) => throw UnimplementedError(),
 );

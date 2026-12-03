@@ -66,6 +66,7 @@ class TestStore {
         sessionRepositoryProvider.overrideWithValue(sessions),
         folderRepositoryProvider.overrideWithValue(folders),
         memoRepositoryProvider.overrideWithValue(memos),
+        databaseProvider.overrideWithValue(db),
         settingsRepositoryProvider.overrideWithValue(settings),
         challengeRepositoryProvider.overrideWithValue(challenges),
         recorderProvider.overrideWithValue(IdleRecorder()),
