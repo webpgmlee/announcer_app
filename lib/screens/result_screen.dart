@@ -19,6 +19,10 @@ import '../widgets/pitch_line.dart';
 String formatDuration(Duration d) =>
     '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
 
+/// 재생 위치 (0:03.4처럼 0.1초까지).
+String formatPosition(Duration d) =>
+    '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}.${(d.inMilliseconds % 1000) ~/ 100}';
+
 /// 지난 연습 기록 하나의 결과 화면 (기록 화면에서 연다).
 class ResultScreen extends ConsumerWidget {
   const ResultScreen({super.key, required this.script, required this.session});
@@ -158,12 +162,34 @@ class _ResultViewState extends State<ResultView> {
   Player? _player;
   StreamSubscription<Duration>? _posSub;
   StreamSubscription<bool>? _playSub;
+  StreamSubscription<void>? _doneSub;
   Duration? _position;
   bool _playing = false;
+
+  /// 손가락으로 억양 그래프를 끄는 중이면 재생 위치 대신 손가락 위치를 보여 준다.
+  bool _dragging = false;
+
+  /// 반복 듣기 구간. null이면 반복하지 않는다.
+  DurationRange? _loop;
+
+  /// 듣기 영역에 띄운 어절 (onSpeak가 있을 때만 씀).
+  int? _selectedMark;
+
+  static const _minLoop = Duration(milliseconds: 500);
 
   bool get _hasAudio {
     final path = widget.session?.audioPath ?? '';
     return path.isNotEmpty && File(path).existsSync();
+  }
+
+  String get _path => widget.session!.audioPath;
+
+  /// 녹음 전체 길이. 억양 그래프 가로축과 같게 맞춘다.
+  Duration get _total {
+    final s = widget.session!;
+    final last = s.pitch.isEmpty ? Duration.zero : s.pitch.last.t;
+    final t = s.elapsed > last ? s.elapsed : last;
+    return t < const Duration(seconds: 1) ? const Duration(seconds: 1) : t;
   }
 
   @override
@@ -172,8 +198,9 @@ class _ResultViewState extends State<ResultView> {
     // 다른 폰에서 불러온 기록처럼 녹음 파일이 이 폰에 없으면 재생기를 만들지 않는다.
     if (widget.playerFactory != null && _hasAudio) {
       final player = _player = widget.playerFactory!();
-      _posSub = player.position.listen((p) => setState(() => _position = p));
+      _posSub = player.position.listen(_onPosition);
       _playSub = player.playing.listen((v) => setState(() => _playing = v));
+      _doneSub = player.completed.listen((_) => _onCompleted());
     }
   }
 
@@ -181,8 +208,51 @@ class _ResultViewState extends State<ResultView> {
   void dispose() {
     _posSub?.cancel();
     _playSub?.cancel();
+    _doneSub?.cancel();
     _player?.dispose();
     super.dispose();
+  }
+
+  void _onPosition(Duration p) {
+    if (!mounted) return;
+    if (!_dragging) setState(() => _position = p);
+    final loop = _loop;
+    // 구간 끝에 닿으면 시작으로 돌아간다 (위치 소식이 조금 늦게 오므로 살짝 일찍).
+    if (loop != null &&
+        _playing &&
+        !_dragging &&
+        p >= loop.end - const Duration(milliseconds: 60)) {
+      _player?.seek(_path, loop.start);
+    }
+  }
+
+  Future<void> _onCompleted() async {
+    final player = _player;
+    if (player == null || !mounted) return;
+    final loop = _loop;
+    if (loop != null) {
+      // 구간 끝이 녹음 끝이면 끝나자마자 시작으로 돌아가 다시 재생한다.
+      await player.seek(_path, loop.start);
+      await player.play(_path);
+    } else {
+      await player.pause();
+    }
+  }
+
+  Duration _clampToLoop(Duration t) {
+    final loop = _loop;
+    if (loop == null) return t;
+    if (t < loop.start) return loop.start;
+    if (t > loop.end) return loop.start;
+    return t;
+  }
+
+  Future<void> _seek(Duration t) async {
+    final to = _clampToLoop(t);
+    setState(() => _position = to);
+    try {
+      await _player?.seek(_path, to);
+    } catch (_) {}
   }
 
   Future<void> _togglePlay() async {
@@ -192,7 +262,14 @@ class _ResultViewState extends State<ResultView> {
       await player.pause();
     } else {
       try {
-        await player.play(widget.session!.audioPath);
+        final loop = _loop;
+        final p = _position ?? Duration.zero;
+        if (loop != null &&
+            (p < loop.start ||
+                p >= loop.end - const Duration(milliseconds: 60))) {
+          await player.seek(_path, loop.start);
+        }
+        await player.play(_path);
       } catch (_) {
         if (mounted) {
           ScaffoldMessenger.of(context)
@@ -200,6 +277,138 @@ class _ResultViewState extends State<ResultView> {
         }
       }
     }
+  }
+
+  /// 반복 듣기를 켜면 지금 위치부터 5초를 고른다.
+  void _toggleLoop() {
+    if (_loop != null) {
+      setState(() => _loop = null);
+      return;
+    }
+    final total = _total;
+    var start = _position ?? Duration.zero;
+    if (start > total) start = Duration.zero;
+    var end = start + const Duration(seconds: 5);
+    if (end > total) end = total;
+    if (end - start < const Duration(seconds: 1)) {
+      start = end - const Duration(seconds: 5);
+      if (start < Duration.zero) start = Duration.zero;
+    }
+    setState(() => _loop = DurationRange(start, end));
+    _seek(start);
+  }
+
+  void _setLoop(Duration start, Duration end) {
+    if (end - start < _minLoop) return;
+    setState(() => _loop = DurationRange(start, end));
+  }
+
+  Duration _at(double dx, double width) {
+    final ratio = width <= 0 ? 0.0 : (dx / width).clamp(0.0, 1.0);
+    return Duration(milliseconds: (_total.inMilliseconds * ratio).round());
+  }
+
+  Widget _pitchArea(PracticeSession s, IntonationReport? report) {
+    final line = PitchLine(
+      pitch: s.pitch,
+      report: report,
+      cursor: _position,
+      loop: _loop,
+      length: _player == null ? null : _total,
+    );
+    if (_player == null) return line;
+    // 누르거나 옆으로 끌면 그 자리로 옮긴다.
+    return LayoutBuilder(
+      builder: (context, c) => GestureDetector(
+        key: const ValueKey('pitch-seek'),
+        behavior: HitTestBehavior.opaque,
+        onTapUp: (d) => _seek(_at(d.localPosition.dx, c.maxWidth)),
+        onHorizontalDragStart: (d) => setState(() {
+          _dragging = true;
+          _position = _at(d.localPosition.dx, c.maxWidth);
+        }),
+        onHorizontalDragUpdate: (d) =>
+            setState(() => _position = _at(d.localPosition.dx, c.maxWidth)),
+        onHorizontalDragEnd: (_) {
+          _dragging = false;
+          _seek(_position ?? Duration.zero);
+        },
+        onHorizontalDragCancel: () => _dragging = false,
+        child: line,
+      ),
+    );
+  }
+
+  Widget _loopControls(ThemeData theme) {
+    final loop = _loop;
+    final total = _total;
+    final row = Row(
+      children: [
+        Text(
+          '${formatPosition(_position ?? Duration.zero)} / ${formatPosition(total)}',
+          style: theme.textTheme.bodySmall,
+        ),
+        const Spacer(),
+        FilterChip(
+          key: const ValueKey('loop-toggle'),
+          avatar: const Icon(Icons.repeat_rounded, size: 18),
+          label: const Text('구간 반복'),
+          selected: loop != null,
+          showCheckmark: false,
+          onSelected: (_) => _toggleLoop(),
+        ),
+      ],
+    );
+    if (loop == null) return row;
+    final sec = total.inMilliseconds / 1000;
+    Duration d(double v) => Duration(milliseconds: (v * 1000).round());
+    final here = _position ?? Duration.zero;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        row,
+        RangeSlider(
+          key: const ValueKey('loop-range'),
+          min: 0,
+          max: sec,
+          values: RangeValues(
+            (loop.start.inMilliseconds / 1000).clamp(0, sec),
+            (loop.end.inMilliseconds / 1000).clamp(0, sec),
+          ),
+          labels: RangeLabels(
+            formatPosition(loop.start),
+            formatPosition(loop.end),
+          ),
+          onChanged: (v) => _setLoop(d(v.start), d(v.end)),
+          onChangeEnd: (v) => _seek(d(v.start)),
+        ),
+        Row(
+          children: [
+            TextButton.icon(
+              key: const ValueKey('loop-start-here'),
+              onPressed: here + _minLoop <= loop.end
+                  ? () => _setLoop(here, loop.end)
+                  : null,
+              icon: const Icon(Icons.first_page_rounded, size: 18),
+              label: Text('시작 ${formatPosition(loop.start)}'),
+            ),
+            const Spacer(),
+            TextButton.icon(
+              key: const ValueKey('loop-end-here'),
+              onPressed: loop.start + _minLoop <= here
+                  ? () => _setLoop(loop.start, here)
+                  : null,
+              icon: const Icon(Icons.last_page_rounded, size: 18),
+              label: Text('끝 ${formatPosition(loop.end)}'),
+            ),
+          ],
+        ),
+        Text(
+          '막대를 끌거나, 그래프에서 위치를 고른 뒤 시작·끝 버튼을 눌러 구간을 정해요',
+          style: theme.textTheme.bodySmall,
+        ),
+      ],
+    );
   }
 
   @override
@@ -236,7 +445,7 @@ class _ResultViewState extends State<ResultView> {
 
     final s = widget.session;
     final report = widget.intonation;
-    return ListView(
+    final list = ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
       children: [
         if (widget.interrupted)
@@ -284,7 +493,8 @@ class _ResultViewState extends State<ResultView> {
                 ),
             ],
           ),
-          PitchLine(pitch: s.pitch, report: report, cursor: _position),
+          _pitchArea(s, report),
+          if (_player != null) _loopControls(theme),
           if (report != null)
             Wrap(
               spacing: 16,
@@ -322,7 +532,13 @@ class _ResultViewState extends State<ResultView> {
           ),
         const SizedBox(height: 8),
         if (widget.marks != null)
-          MarkedScript(marks: widget.marks!, onSpeak: widget.onSpeak)
+          MarkedScript(
+            marks: widget.marks!,
+            selected: _selectedMark,
+            onSelected: widget.onSpeak == null
+                ? null
+                : (i) => setState(() => _selectedMark = i),
+          )
         else if (widget.error != null)
           Text(widget.error!)
         else if (widget.status == ResultStatus.metricsReady) ...[
@@ -337,6 +553,26 @@ class _ResultViewState extends State<ResultView> {
             icon: const Icon(Icons.refresh_rounded),
             label: const Text('다시 연습'),
           ),
+      ],
+    );
+    final marks = widget.marks;
+    final sel = _selectedMark;
+    if (widget.onSpeak == null ||
+        marks == null ||
+        sel == null ||
+        sel >= marks.length) {
+      return list;
+    }
+    // 원고가 길어도 스크롤 없이 바로 듣도록 듣기 영역은 화면 아래에 고정한다.
+    return Column(
+      children: [
+        Expanded(child: list),
+        MarkSpeakPanel(
+          marks: marks,
+          index: sel,
+          onSpeak: widget.onSpeak!,
+          onClose: () => setState(() => _selectedMark = null),
+        ),
       ],
     );
   }

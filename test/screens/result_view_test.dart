@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:announcer_app/analysis/compare.dart';
 import 'package:announcer_app/analysis/intonation.dart';
 import 'package:announcer_app/analysis/pitch.dart';
@@ -131,6 +134,111 @@ void main() {
     expect(find.text('이 폰에 녹음 파일이 없어요'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  group('억양 그래프에서 위치 옮기기·구간 반복', () {
+    late Directory dir;
+    late FakePlayer player;
+    late PracticeSession withAudio;
+
+    setUp(() {
+      dir = Directory.systemTemp.createTempSync('seek');
+      final f = File('${dir.path}/a.wav')..writeAsBytesSync([0]);
+      player = FakePlayer();
+      // 억양 점은 3초까지, 녹음은 10초.
+      withAudio = PracticeSession(
+        id: 5,
+        scriptId: 1,
+        audioPath: f.path,
+        elapsed: const Duration(seconds: 10),
+        syllablesPerMinute: 300,
+        pitch: session.pitch,
+        createdAt: DateTime(2026),
+      );
+    });
+    tearDown(() => dir.deleteSync(recursive: true));
+
+    Future<void> open(WidgetTester tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(500, 1400);
+      addTearDown(tester.view.reset);
+      await pump(
+          tester,
+          ResultView(
+            script: script,
+            session: withAudio,
+            intonation: intonation,
+            status: ResultStatus.complete,
+            playerFactory: () => player,
+          ));
+    }
+
+    testWidgets('그래프를 누르면 그 자리로 옮기고, 끌면 놓은 자리로 옮긴다', (tester) async {
+      await open(tester);
+      final box = tester.getRect(find.byKey(const ValueKey('pitch-seek')));
+      await tester.tapAt(Offset(box.left + box.width / 2, box.center.dy));
+      await tester.pump();
+      expect(player.seeks.last.inMilliseconds, closeTo(5000, 50));
+      expect(find.text('0:05.0 / 0:10.0'), findsOneWidget);
+
+      await tester.dragFrom(
+          Offset(box.left + box.width * 0.2, box.center.dy), Offset(box.width * 0.6, 0));
+      await tester.pump();
+      expect(player.seeks.last.inMilliseconds, closeTo(8000, 100));
+    });
+
+    testWidgets('구간 반복: 지금 위치부터 5초를 고르고, 끝에 닿으면 시작으로 돌아간다', (tester) async {
+      await open(tester);
+      final box = tester.getRect(find.byKey(const ValueKey('pitch-seek')));
+      await tester.tapAt(Offset(box.left + box.width * 0.2, box.center.dy));
+      await tester.pump();
+
+      await tester.tap(find.byKey(const ValueKey('loop-toggle')));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('loop-range')), findsOneWidget);
+      expect(find.text('시작 0:02.0'), findsOneWidget);
+      expect(find.text('끝 0:07.0'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('다시 듣기'));
+      await tester.pump();
+      expect(player.plays, 1);
+      player.emitPosition(const Duration(seconds: 7));
+      await tester.pump();
+      expect(player.seeks.last, const Duration(seconds: 2));
+
+      // 구간 밖을 누르면 구간 시작으로 간다.
+      await tester.tapAt(Offset(box.left + box.width * 0.9, box.center.dy));
+      await tester.pump();
+      expect(player.seeks.last, const Duration(seconds: 2));
+    });
+
+    testWidgets('구간 반복: 그래프에서 고른 위치를 끝으로 정한다', (tester) async {
+      await open(tester);
+      await tester.tap(find.byKey(const ValueKey('loop-toggle')));
+      await tester.pump();
+      expect(find.text('끝 0:05.0'), findsOneWidget);
+      player.emitPosition(const Duration(milliseconds: 3500));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('loop-end-here')));
+      await tester.pump();
+      expect(find.text('끝 0:03.5'), findsOneWidget);
+    });
+
+    testWidgets('끝까지 들으면 멈추고, 구간 반복 중이면 시작부터 다시 재생한다', (tester) async {
+      await open(tester);
+      await tester.tap(find.byTooltip('다시 듣기'));
+      await tester.pump();
+      player.complete();
+      await tester.pump();
+      expect(player.pauses, 1);
+
+      await tester.tap(find.byKey(const ValueKey('loop-toggle')));
+      await tester.pump();
+      player.complete();
+      await tester.pump();
+      expect(player.seeks.last, Duration.zero);
+      expect(player.plays, 2);
+    });
+  });
 }
 
 class SilentPlayer implements Player {
@@ -139,9 +247,49 @@ class SilentPlayer implements Player {
   @override
   Future<void> pause() async {}
   @override
+  Future<void> seek(String path, Duration to) async {}
+  @override
   Stream<Duration> get position => const Stream.empty();
   @override
   Stream<bool> get playing => const Stream.empty();
+  @override
+  Stream<void> get completed => const Stream.empty();
+  @override
+  Future<void> dispose() async {}
+}
+
+/// 재생 요청을 기록하고, 위치·끝남 소식을 테스트가 보낸다.
+class FakePlayer implements Player {
+  final _pos = StreamController<Duration>.broadcast(sync: true);
+  final _playing = StreamController<bool>.broadcast(sync: true);
+  final _done = StreamController<void>.broadcast(sync: true);
+  final seeks = <Duration>[];
+  var plays = 0;
+  var pauses = 0;
+
+  void emitPosition(Duration p) => _pos.add(p);
+  void complete() => _done.add(null);
+
+  @override
+  Future<void> play(String path) async {
+    plays++;
+    _playing.add(true);
+  }
+
+  @override
+  Future<void> pause() async {
+    pauses++;
+    _playing.add(false);
+  }
+
+  @override
+  Future<void> seek(String path, Duration to) async => seeks.add(to);
+  @override
+  Stream<Duration> get position => _pos.stream;
+  @override
+  Stream<bool> get playing => _playing.stream;
+  @override
+  Stream<void> get completed => _done.stream;
   @override
   Future<void> dispose() async {}
 }

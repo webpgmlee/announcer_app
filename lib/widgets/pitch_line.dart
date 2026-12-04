@@ -20,6 +20,8 @@ class PitchLine extends StatelessWidget {
     this.report,
     this.window,
     this.cursor,
+    this.loop,
+    this.length,
     this.height = 140,
   });
 
@@ -27,6 +29,12 @@ class PitchLine extends StatelessWidget {
   final IntonationReport? report;
   final Duration? window;
   final Duration? cursor;
+
+  /// 반복 듣기 구간. 옅은 색 띠로 칠한다.
+  final DurationRange? loop;
+
+  /// 가로축 전체 길이 (녹음 길이). 없으면 마지막 점까지.
+  final Duration? length;
   final double height;
 
   static double _st(double hz) => 12 * log(hz / 100) / ln2;
@@ -37,7 +45,9 @@ class PitchLine extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final last = pitch.isEmpty ? 0.0 : _sec(pitch.last.t);
     final minX = window == null ? 0.0 : max(0.0, last - _sec(window!));
-    final maxX = window == null ? max(last, 1.0) : max(last, _sec(window!));
+    final maxX = window == null
+        ? max(max(last, length == null ? 0.0 : _sec(length!)), 1.0)
+        : max(last, _sec(window!));
 
     final visible = window == null
         ? pitch
@@ -66,20 +76,34 @@ class PitchLine extends StatelessWidget {
           borderData: FlBorderData(show: false),
           titlesData: const FlTitlesData(show: false),
           lineTouchData: const LineTouchData(enabled: false),
-          rangeAnnotations: RangeAnnotations(verticalRangeAnnotations: [
-            for (final r in report?.flatRanges ?? const <DurationRange>[])
-              VerticalRangeAnnotation(
-                x1: _sec(r.start),
-                x2: _sec(r.end),
-                color: scheme.onSurface.withValues(alpha: 0.12),
-              ),
-          ]),
-          extraLinesData: ExtraLinesData(verticalLines: [
-            for (final t in report?.risingEnds ?? const <Duration>[])
-              VerticalLine(x: _sec(t), color: Colors.orange, strokeWidth: 2),
-            if (cursor != null)
-              VerticalLine(x: _sec(cursor!), color: scheme.primary, strokeWidth: 1),
-          ]),
+          rangeAnnotations: RangeAnnotations(
+            verticalRangeAnnotations: [
+              if (loop != null)
+                VerticalRangeAnnotation(
+                  x1: _sec(loop!.start),
+                  x2: _sec(loop!.end),
+                  color: scheme.primary.withValues(alpha: 0.18),
+                ),
+              for (final r in report?.flatRanges ?? const <DurationRange>[])
+                VerticalRangeAnnotation(
+                  x1: _sec(r.start),
+                  x2: _sec(r.end),
+                  color: scheme.onSurface.withValues(alpha: 0.12),
+                ),
+            ],
+          ),
+          extraLinesData: ExtraLinesData(
+            verticalLines: [
+              for (final t in report?.risingEnds ?? const <Duration>[])
+                VerticalLine(x: _sec(t), color: Colors.orange, strokeWidth: 2),
+              if (cursor != null)
+                VerticalLine(
+                  x: _sec(cursor!),
+                  color: scheme.primary,
+                  strokeWidth: 2,
+                ),
+            ],
+          ),
           lineBarsData: [
             LineChartBarData(
               spots: spots,
