@@ -47,12 +47,25 @@ class _AnnouncerAppState extends ConsumerState<AnnouncerApp> {
     darkTheme: buildTheme(Brightness.dark),
     themeMode: ref.watch(themeModeProvider),
     // 앱바가 없는 화면(메인 메뉴 등)에서도 상태 표시줄 아이콘이 바탕과 반대 색이 되게 한다.
-    builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
-      value: Theme.of(context).brightness == Brightness.dark
-          ? SystemUiOverlayStyle.light
-          : SystemUiOverlayStyle.dark,
-      child: child!,
-    ),
+    // 안드로이드 15부터 앱이 화면 끝까지 그려져, 갤럭시의 아래 내비게이션 바(뒤로·홈 버튼)와
+    // 겹친다. 모든 화면이 내비게이션 바 위에서 끝나도록 아래쪽을 비우고, 그 자리는 바탕색으로 칠한다.
+    // 상태 표시줄·내비게이션 바 아이콘은 바탕과 반대 색으로.
+    builder: (context, child) {
+      final dark = Theme.of(context).brightness == Brightness.dark;
+      final base = dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark;
+      return AnnotatedRegion<SystemUiOverlayStyle>(
+        value: base.copyWith(
+          systemNavigationBarColor: Colors.transparent,
+          systemNavigationBarDividerColor: Colors.transparent,
+          systemNavigationBarIconBrightness: dark ? Brightness.light : Brightness.dark,
+          systemNavigationBarContrastEnforced: false,
+        ),
+        child: ColoredBox(
+          color: Theme.of(context).scaffoldBackgroundColor,
+          child: SafeArea(top: false, child: child!),
+        ),
+      );
+    },
     home: const SplashScreen(next: HomeMenu()),
   );
 }

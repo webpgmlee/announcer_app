@@ -1,5 +1,7 @@
 import 'package:announcer_app/analysis/pitch.dart';
 import 'package:announcer_app/data/models.dart';
+import 'package:announcer_app/screens/home_tab.dart';
+import 'package:announcer_app/widgets/logo.dart';
 import 'package:announcer_app/analysis/language.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
@@ -25,7 +27,7 @@ void main() {
     expect(find.textContaining('점수'), findsNothing);
   });
 
-  testWidgets('홈: 로고, 인사말, 연습 중 원고 이어하기, 원고 수·난이도, 녹음 빠르기, 별', (tester) async {
+  testWidgets('홈: 로고, 인사말 없음, 연습 중 원고 이어하기, 원고 수·난이도, 녹음 빠르기, 별', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(390, 1100);
     addTearDown(tester.view.reset);
@@ -41,8 +43,8 @@ void main() {
         createdAt: DateTime(2026, 11, 25)));
     await store.pumpApp(tester);
     expect(_nameLabel, findsOneWidget);
-    expect(find.text('오늘도 또렷하게, 온에어.'), findsOneWidget);
-    expect(find.text('어떤 연습을 해볼까요?'), findsOneWidget);
+    expect(find.text('오늘도 또렷하게, 온에어.'), findsNothing);
+    expect(find.text('어떤 연습을 해볼까요?'), findsNothing);
     expect(find.text('연습 중 1'), findsOneWidget);
     expect(find.text('이어하기 · 추석 앞둔 전통시장'), findsOneWidget);
     expect(find.text('초급 1 · 중급 0 · 고급 1'), findsOneWidget);
@@ -80,7 +82,7 @@ void main() {
     expect(find.text('딕션 챌린지'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
-    expect(find.text('어떤 연습을 해볼까요?'), findsOneWidget);
+    expect(find.byKey(const ValueKey('practice-hero')), findsOneWidget);
   });
 
   testWidgets('설정 버튼: 내 연습 요약과 화면 테마가 한 화면에 있다', (tester) async {
@@ -173,9 +175,6 @@ void main() {
 
   testWidgets('퍼펙트딕션을 누르면 도전 목록이 열린다', (tester) async {
     await store.pumpApp(tester);
-    await tester.scrollUntilVisible(find.text('퍼펙트딕션'), 200);
-    await tester.ensureVisible(find.text('퍼펙트딕션'));
-    await tester.pumpAndSettle();
     await tester.tap(find.text('퍼펙트딕션'));
     await tester.pumpAndSettle();
     expect(find.text('딕션 챌린지'), findsOneWidget);
@@ -230,6 +229,59 @@ void main() {
     expect(find.text('155'), findsOneWidget);
     expect(await store.settings.pace(ScriptLanguage.en), 155);
     expect(await store.settings.pace(), 400);
+  });
+
+  testWidgets('맨 위: 사람 모양 설정 아이콘, 로고 아래에 이번 주 연습 캘린더', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 1100);
+    addTearDown(tester.view.reset);
+    final id = await store.scripts.add(Script(title: '원고', body: '가 나', createdAt: DateTime(2026)));
+    await store.sessions.add(PracticeSession(
+        scriptId: id,
+        audioPath: 'x.wav',
+        elapsed: const Duration(seconds: 5),
+        syllablesPerMinute: 300,
+        pitch: const [PitchPoint(t: Duration.zero, hz: 200)],
+        createdAt: DateTime.now()));
+    await store.pumpApp(tester);
+    expect(find.byIcon(Icons.manage_accounts_outlined), findsOneWidget);
+    expect(find.byIcon(Icons.settings_outlined), findsNothing);
+    final week = find.byKey(const ValueKey('practice-week'));
+    expect(week, findsOneWidget);
+    expect(find.descendant(of: week, matching: find.text('이번 주 연습')), findsOneWidget);
+    expect(find.descendant(of: week, matching: find.text('연속 1일 · 1회')), findsOneWidget);
+    for (final d in ['월', '화', '수', '목', '금', '토', '일']) {
+      expect(find.descendant(of: week, matching: find.text(d)), findsOneWidget);
+    }
+    // 누르면 월 달력(연습 기록)이 열린다.
+    await tester.tap(week);
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(AppBar, '연습 기록'), findsOneWidget);
+  });
+
+  group('갤럭시처럼 아래에 내비게이션 바가 있을 때 (360×780, 상태 표시줄 24, 내비게이션 바 48)', () {
+    void galaxy(WidgetTester tester) {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(360, 780);
+      tester.view.padding = const FakeViewPadding(top: 24, bottom: 48);
+      tester.view.viewPadding = const FakeViewPadding(top: 24, bottom: 48);
+      addTearDown(tester.view.reset);
+    }
+
+    testWidgets('앱 화면은 내비게이션 바 위에서 끝난다 (겹치지 않음)', (tester) async {
+      galaxy(tester);
+      await store.pumpApp(tester);
+      expect(tester.getRect(find.byType(Navigator).first).bottom, 780 - 48);
+    });
+
+    testWidgets('메인 화면은 스크롤 없이 한 화면에 다 들어간다', (tester) async {
+      galaxy(tester);
+      await store.pumpApp(tester);
+      expect(find.descendant(of: find.byType(HomeTab), matching: find.byType(Scrollable)), findsNothing);
+      expect(tester.getRect(find.text('퍼펙트딕션')).bottom, lessThanOrEqualTo(780 - 48));
+      expect(tester.getRect(find.byType(Wordmark)).top, greaterThanOrEqualTo(24));
+      expect(tester.takeException(), isNull);
+    });
   });
 }
 

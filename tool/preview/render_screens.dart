@@ -17,6 +17,7 @@ import 'package:announcer_app/screens/challenge_screen.dart';
 import 'package:announcer_app/screens/folder_manage_screen.dart';
 import 'package:announcer_app/screens/home_menu.dart';
 import 'package:announcer_app/screens/settings_screen.dart';
+import 'package:announcer_app/screens/practice_calendar_screen.dart';
 import 'package:announcer_app/screens/privacy_policy_screen.dart';
 import 'package:announcer_app/account/account_config.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -82,6 +83,9 @@ void main() {
 
     await rec('기준금리 동결', [DateTime(2026, 11, 24, 21), DateTime(2026, 11, 25, 9)]);
     await rec('가족 영화 흥행', [DateTime(2026, 11, 23, 20)]);
+    // 이번 주 캘린더에 보이도록 최근 며칠의 연습도 넣는다.
+    final now = DateTime.now();
+    await rec('기준금리 동결', [for (final d in [0, 1, 3]) now.subtract(Duration(days: d))]);
   });
   tearDown(() => store.close());
 
@@ -311,5 +315,39 @@ void main() {
 
   testWidgets('20 개인정보처리방침', (tester) async {
     await shoot(tester, const PrivacyPolicyScreen(), '20_privacy');
+  });
+
+  testWidgets('21 갤럭시 크기 + 아래 내비게이션 바', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 3;
+    tester.view.padding = const FakeViewPadding(top: 72, bottom: 144);
+    tester.view.viewPadding = const FakeViewPadding(top: 72, bottom: 144);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(ProviderScope(
+      overrides: store.overrides,
+      child: RepaintBoundary(
+        key: const ValueKey('shot'),
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: buildTheme(),
+          builder: (context, child) => Stack(children: [
+            SafeArea(top: false, child: child!),
+            // 내비게이션 바 자리 (확인용 회색 띠)
+            const Positioned(left: 0, right: 0, bottom: 0, height: 48, child: ColoredBox(color: Color(0x22000000))),
+          ]),
+          home: const HomeMenu(),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await expectLater(find.byKey(const ValueKey('shot')), matchesGoldenFile('out/21_galaxy_navbar.png'));
+  });
+
+  testWidgets('22 연습 기록 (월 달력)', (tester) async {
+    await shoot(tester, const PracticeCalendarScreen(), '22a_calendar');
+    await shoot(tester, const PracticeCalendarScreen(), '22b_calendar_dark', dark: true);
+    await shoot(tester, const PracticeCalendarScreen(), '22c_calendar_picker', before: () async {
+      await tester.tap(find.byKey(const ValueKey('month-picker')));
+    });
   });
 }
