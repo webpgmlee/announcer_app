@@ -1,4 +1,5 @@
 import 'package:announcer_app/account/account_config.dart';
+import 'package:announcer_app/account/audio_backup.dart';
 import 'package:announcer_app/account/backup_service.dart';
 import 'package:announcer_app/data/models.dart';
 import 'package:announcer_app/screens/settings_screen.dart';
@@ -38,7 +39,10 @@ void main() {
 
   testWidgets('키가 없으면 세 버튼 모두 준비 중이고 눌러도 로그인하지 않는다', (tester) async {
     await pump(tester, config: const AccountConfig());
-    expect(find.text('로그인하면 원고와 연습 기록을 내 계정에 백업해요 (녹음 소리 제외)'), findsOneWidget);
+    expect(
+      find.text('로그인하면 원고와 연습 기록을 내 계정에 백업해요. 녹음 파일은 원할 때만 올려요.'),
+      findsOneWidget,
+    );
     for (final label in [
       '카카오로 시작하기 · 준비 중',
       '네이버로 시작하기 · 준비 중',
@@ -100,6 +104,25 @@ void main() {
     expect(cloud.data, isNull);
   });
 
+  testWidgets('녹음 파일 백업은 꺼져 있고, 켜면 저장하고 바로 백업한다', (tester) async {
+    await pump(tester);
+    expect(find.byKey(const ValueKey('audio-backup')), findsNothing);
+    await tester.tap(find.text('카카오로 시작하기'));
+    await tester.pumpAndSettle();
+    final toggle = find.byKey(const ValueKey('audio-backup'));
+    expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
+    expect(cloud.data, isNull);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(tester.widget<SwitchListTile>(toggle).value, isTrue);
+    expect(await audioBackupEnabled(store.db), isTrue);
+    expect(cloud.data, isNotNull);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
+    expect(await audioBackupEnabled(store.db), isFalse);
+  });
+
   testWidgets('로그아웃하면 다시 로그인 버튼이 보인다', (tester) async {
     await pump(tester);
     await tester.tap(find.text('카카오로 시작하기'));
@@ -111,8 +134,11 @@ void main() {
 
   testWidgets('개인정보 문구와 개인정보처리방침 (문의처 링크)', (tester) async {
     await pump(tester);
-    expect(find.text('녹음 소리와 음성 인식은 폰 안에서만 처리해요.'), findsOneWidget);
-    expect(find.text('로그인하면 원고와 연습 기록(글·수치)을 내 계정 백업에 저장해요.'), findsOneWidget);
+    expect(find.text('음성 인식은 폰 안에서만 처리해요.'), findsOneWidget);
+    expect(
+      find.textContaining('녹음 파일은 "녹음 파일도 백업"을 켰을 때만 올려요.'),
+      findsOneWidget,
+    );
     await tester.tap(find.text('개인정보처리방침'));
     await tester.pumpAndSettle();
     expect(find.widgetWithText(AppBar, '개인정보처리방침'), findsOneWidget);

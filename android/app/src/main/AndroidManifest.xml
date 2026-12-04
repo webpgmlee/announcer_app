@@ -58,6 +58,10 @@
     <queries>
         <!-- 카카오톡이 깔려 있으면 카카오톡으로 로그인한다. -->
         <package android:name="com.kakao.talk" />
+        <!-- 틀린 단어의 올바른 소리를 폰의 음성 합성(TTS)으로 들려준다. -->
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE"/>
+        </intent>
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>

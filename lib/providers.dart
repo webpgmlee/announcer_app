@@ -9,6 +9,7 @@ import 'analysis/error_stats.dart';
 import 'analysis/script_layout.dart';
 import 'audio/player.dart';
 import 'audio/recorder.dart';
+import 'audio/speaker.dart';
 import 'data/challenge_repository.dart';
 import 'data/folder_repository.dart';
 import 'data/memo_repository.dart';
@@ -22,7 +23,9 @@ import 'speech/whisper_transcriber.dart';
 
 /// main()에서 DB를 연 뒤 ProviderScope overrides로 넣는다.
 /// 앱 DB (계정 백업이 기록 전체를 읽고 합칠 때 쓴다). main()에서 넣는다.
-final databaseProvider = Provider<Database>((ref) => throw UnimplementedError());
+final databaseProvider = Provider<Database>(
+  (ref) => throw UnimplementedError(),
+);
 
 final scriptRepositoryProvider = Provider<ScriptRepository>(
   (ref) => throw UnimplementedError(),
@@ -114,6 +117,34 @@ final transcriberProvider = Provider<Transcriber>(
 final playerFactoryProvider = Provider<Player Function()>(
   (ref) => JustAudioPlayer.new,
 );
+
+/// 틀린 단어·문장의 올바른 소리를 들려주는 음성 합성.
+final speakerProvider = Provider<Speaker>((ref) => FlutterTtsSpeaker());
+
+/// 올바른 소리를 들려줄 목소리 (여성/남성). 고르면 저장한다.
+final voiceGenderProvider = NotifierProvider<VoiceGenderNotifier, VoiceGender>(
+  VoiceGenderNotifier.new,
+);
+
+class VoiceGenderNotifier extends Notifier<VoiceGender> {
+  /// 저장값을 읽기 전에 고르면 고른 값을 지킨다.
+  bool _chosen = false;
+
+  @override
+  VoiceGender build() {
+    Future.microtask(() async {
+      final saved = await ref.read(settingsRepositoryProvider).voiceGender();
+      if (ref.mounted && !_chosen) state = saved;
+    });
+    return VoiceGender.female;
+  }
+
+  Future<void> set(VoiceGender v) async {
+    _chosen = true;
+    state = v;
+    await ref.read(settingsRepositoryProvider).setVoiceGender(v);
+  }
+}
 
 /// 퍼펙트딕션: 도전 기록, 도전마다 최고 점수·별, 점수 계산기(나중에 클라우드 평가로 바꿔 끼움).
 final challengeRepositoryProvider = Provider<ChallengeRepository>(

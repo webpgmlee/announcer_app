@@ -9,6 +9,7 @@ import '../analysis/language.dart';
 import '../analysis/compare.dart';
 import '../analysis/intonation.dart';
 import '../audio/player.dart';
+import '../audio/speaker.dart';
 import '../data/models.dart';
 import '../practice/practice_controller.dart';
 import '../providers.dart';
@@ -24,20 +25,93 @@ class ResultScreen extends ConsumerWidget {
   final Script script;
   final PracticeSession session;
 
+  Future<void> _delete(BuildContext context, WidgetRef ref) async {
+    final ok = await confirmDeleteRecording(context);
+    if (!ok || !context.mounted) return;
+    await ref.read(speakerProvider).stop();
+    await ref.read(sessionRepositoryProvider).delete(session.id!);
+    refreshLists(ref);
+    if (context.mounted) Navigator.of(context).pop();
+  }
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) => Scaffold(
-    appBar: AppBar(title: Text(script.title)),
-    body: ResultView(
-      script: script,
-      session: session,
-      intonation: analyzeIntonation(session.pitch),
-      status: ResultStatus.complete,
-      marks: session.marks,
-      error: session.marks == null ? '이 기록에는 원고 비교 결과가 없어요' : null,
-      playerFactory: ref.read(playerFactoryProvider),
-    ),
-  );
+  Widget build(BuildContext context, WidgetRef ref) {
+    final voice = ref.watch(voiceGenderProvider);
+    return PopScope(
+      onPopInvokedWithResult: (_, _) => ref.read(speakerProvider).stop(),
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(script.title),
+          actions: [
+            if (session.id != null)
+              IconButton(
+                tooltip: '이 기록 지우기',
+                icon: const Icon(Icons.delete_outline_rounded),
+                onPressed: () => _delete(context, ref),
+              ),
+          ],
+        ),
+        body: ResultView(
+          script: script,
+          session: session,
+          intonation: analyzeIntonation(session.pitch),
+          status: ResultStatus.complete,
+          marks: session.marks,
+          error: session.marks == null ? '이 기록에는 원고 비교 결과가 없어요' : null,
+          playerFactory: ref.read(playerFactoryProvider),
+          onSpeak: (text) async {
+            try {
+              await ref
+                  .read(speakerProvider)
+                  .speak(text, language: script.lang, voice: voice);
+            } catch (_) {
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('음성을 들려주지 못했어요. 폰의 음성 합성(TTS) 설정을 확인해 주세요.'),
+                  ),
+                );
+              }
+            }
+          },
+          voicePicker: SegmentedButton<VoiceGender>(
+            key: const ValueKey('voice-picker'),
+            showSelectedIcon: false,
+            style: const ButtonStyle(visualDensity: VisualDensity.compact),
+            segments: [
+              for (final v in VoiceGender.values)
+                ButtonSegment(value: v, label: Text(v.label)),
+            ],
+            selected: {voice},
+            onSelectionChanged: (s) =>
+                ref.read(voiceGenderProvider.notifier).set(s.single),
+          ),
+        ),
+      ),
+    );
+  }
 }
+
+/// 연습 기록을 지울지 묻는다 (녹음관리 목록과 결과 화면이 같이 쓴다).
+Future<bool> confirmDeleteRecording(BuildContext context) async =>
+    await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('이 기록을 지울까요?'),
+        content: const Text('녹음 파일도 함께 지워지고 되돌릴 수 없어요.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('취소'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('지우기'),
+          ),
+        ],
+      ),
+    ) ??
+    false;
 
 /// 결과 내용. 연습 직후(연습 화면)와 기록 보기(결과 화면)에서 같이 쓴다.
 class ResultView extends StatefulWidget {
@@ -54,6 +128,8 @@ class ResultView extends StatefulWidget {
     this.interrupted = false,
     this.onRetry,
     this.playerFactory,
+    this.onSpeak,
+    this.voicePicker,
   });
 
   final Script script;
@@ -67,6 +143,12 @@ class ResultView extends StatefulWidget {
   final bool interrupted;
   final VoidCallback? onRetry;
   final Player Function()? playerFactory;
+
+  /// 있으면 틀린 어절을 눌렀을 때 단어·문장의 올바른 소리를 들려준다.
+  final ValueChanged<String>? onSpeak;
+
+  /// "다르게 들린 단어" 제목 옆에 두는 목소리 고르기 (여성/남성).
+  final Widget? voicePicker;
 
   @override
   State<ResultView> createState() => _ResultViewState();
@@ -177,7 +259,9 @@ class _ResultViewState extends State<ResultView> {
               const SizedBox(width: 12),
               Expanded(
                 child: _Metric(
-                  label: widget.script.lang == ScriptLanguage.en ? '1분당 단어 (WPM)' : '1분당 음절',
+                  label: widget.script.lang == ScriptLanguage.en
+                      ? '1분당 단어 (WPM)'
+                      : '1분당 음절',
                   value: s.syllablesPerMinute.round().toString(),
                 ),
               ),
@@ -193,7 +277,9 @@ class _ResultViewState extends State<ResultView> {
               else if (_player != null)
                 IconButton.filledTonal(
                   onPressed: _togglePlay,
-                  icon: Icon(_playing ? Icons.pause_rounded : Icons.play_arrow_rounded),
+                  icon: Icon(
+                    _playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                  ),
                   tooltip: _playing ? '멈춤' : '다시 듣기',
                 ),
             ],
@@ -217,10 +303,26 @@ class _ResultViewState extends State<ResultView> {
             ),
           const SizedBox(height: 24),
         ],
-        Text('다르게 들린 단어', style: theme.textTheme.titleMedium),
+        Row(
+          children: [
+            Expanded(
+              child: Text('다르게 들린 단어', style: theme.textTheme.titleMedium),
+            ),
+            if (widget.marks != null && widget.voicePicker != null)
+              widget.voicePicker!,
+          ],
+        ),
+        if (widget.marks != null && widget.onSpeak != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              '칠해진 단어를 누르면 올바른 소리를 들을 수 있어요',
+              style: theme.textTheme.bodySmall,
+            ),
+          ),
         const SizedBox(height: 8),
         if (widget.marks != null)
-          MarkedScript(marks: widget.marks!)
+          MarkedScript(marks: widget.marks!, onSpeak: widget.onSpeak)
         else if (widget.error != null)
           Text(widget.error!)
         else if (widget.status == ResultStatus.metricsReady) ...[

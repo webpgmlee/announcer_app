@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:announcer_app/account/account_config.dart';
 import 'package:announcer_app/account/account_controller.dart';
+import 'package:announcer_app/account/audio_backup.dart';
 import 'package:announcer_app/account/cognito.dart';
 import 'package:announcer_app/account/s3_backup_store.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -27,6 +28,13 @@ final creds = AwsCredentials(
   secretKey: 'secret',
   sessionToken: 'session-token',
   expiration: DateTime.now().add(const Duration(hours: 1)),
+);
+
+S3Client s3(http.Client client) => S3Client(
+  client,
+  config,
+  identityId: 'ap-northeast-2:who',
+  credentials: () async => creds,
 );
 
 http.Response credentialsResponse() => http.Response(
@@ -168,12 +176,7 @@ void main() {
   });
 
   group('S3 백업 저장소', () {
-    S3BackupStore store(MockClient client) => S3BackupStore(
-      client,
-      config,
-      identityId: 'ap-northeast-2:who',
-      credentials: () async => creds,
-    );
+    S3BackupStore store(MockClient client) => S3BackupStore(s3(client));
 
     test(
       '요청은 private/<identityId>/backup.json.gz로 가고 서명·세션 토큰 헤더가 있다',
@@ -239,6 +242,75 @@ void main() {
     });
   });
 
+  group('S3 녹음 파일 저장소', () {
+    test('put은 private/<identityId>/audio/<uid>.wav로 audio/wav를 올린다', () async {
+      late http.Request seen;
+      await S3AudioStore(
+        s3(
+          MockClient((req) async {
+            seen = req;
+            return http.Response('', 200);
+          }),
+        ),
+      ).put('abc', Uint8List.fromList([1, 2]));
+      expect(seen.method, 'PUT');
+      expect(
+        Uri.decodeComponent(seen.url.path),
+        '/private/ap-northeast-2:who/audio/abc.wav',
+      );
+      expect(
+        seen.headers['content-type'] ?? seen.headers['Content-Type'],
+        startsWith('audio/wav'),
+      );
+      expect(seen.bodyBytes, [1, 2]);
+    });
+
+    test('list는 내 audio/ 폴더만 묻고, 여러 쪽으로 나뉜 목록을 이어 받아 uid만 돌려준다', () async {
+      final queries = <Map<String, String>>[];
+      final store = S3AudioStore(
+        s3(
+          MockClient((req) async {
+            queries.add(req.url.queryParameters);
+            if (req.url.queryParameters['continuation-token'] == null) {
+              return http.Response(
+                '<ListBucketResult>'
+                '<Contents><Key>private/ap-northeast-2:who/audio/a1.wav</Key></Contents>'
+                '<Contents><Key>private/ap-northeast-2:who/audio/b2.wav</Key></Contents>'
+                '<NextContinuationToken>next&amp;1</NextContinuationToken>'
+                '</ListBucketResult>',
+                200,
+              );
+            }
+            return http.Response(
+              '<ListBucketResult>'
+              '<Contents><Key>private/ap-northeast-2:who/audio/c3.wav</Key></Contents>'
+              '</ListBucketResult>',
+              200,
+            );
+          }),
+        ),
+      );
+      expect(await store.list(), {'a1', 'b2', 'c3'});
+      expect(queries.first['list-type'], '2');
+      expect(queries.first['prefix'], 'private/ap-northeast-2:who/audio/');
+      expect(queries.last['continuation-token'], 'next&1');
+    });
+
+    test('get: 404면 null, 오류면 BackupException', () async {
+      expect(
+        await S3AudioStore(s3(MockClient((_) async => http.Response('', 404))))
+            .get('x'),
+        isNull,
+      );
+      expect(
+        () =>
+            S3AudioStore(s3(MockClient((_) async => http.Response('', 403))))
+                .get('x'),
+        throwsA(isA<BackupException>()),
+      );
+    });
+  });
+
   test('열쇠가 만료되면 로그인 토큰을 새로 받아 다시 연결한다 (1시간 넘게 켜 둔 앱)', () async {
     var credentialCalls = 0;
     final tokensSeen = <String>[];
@@ -292,14 +364,16 @@ void main() {
 
   test('연결이 멈추면 기다리다 BackupException (S3·Cognito 모두)', () async {
     final stuck = MockClient((_) => Completer<http.Response>().future);
-    final s3 = S3BackupStore(
-      stuck,
-      config,
-      identityId: 'ap-northeast-2:who',
-      credentials: () async => creds,
-      timeout: const Duration(milliseconds: 50),
+    final store = S3BackupStore(
+      S3Client(
+        stuck,
+        config,
+        identityId: 'ap-northeast-2:who',
+        credentials: () async => creds,
+        timeout: const Duration(milliseconds: 50),
+      ),
     );
-    await expectLater(s3.read(), throwsA(isA<BackupException>()));
+    await expectLater(store.read(), throwsA(isA<BackupException>()));
     final cognito = CognitoClient(
       stuck,
       config,

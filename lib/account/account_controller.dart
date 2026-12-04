@@ -1,9 +1,13 @@
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:sqflite/sqflite.dart';
 
+import '../data/session_repository.dart';
 import '../providers.dart';
 import 'account_config.dart';
+import 'audio_backup.dart';
 import 'backup_service.dart';
 import 'cognito.dart';
 import 's3_backup_store.dart';
@@ -11,9 +15,16 @@ import 'sign_in.dart';
 
 /// 로그인한 계정의 클라우드 연결: Cognito ID와 그 사람의 백업 저장소.
 class CloudSession {
-  const CloudSession({required this.identityId, required this.store});
+  const CloudSession({
+    required this.identityId,
+    required this.store,
+    this.audio,
+  });
   final String identityId;
   final BackupStore store;
+
+  /// 녹음 파일 백업 저장소.
+  final AudioStore? audio;
 }
 
 abstract class CloudConnector {
@@ -61,14 +72,16 @@ class CognitoCloudConnector implements CloudConnector {
     }
 
     await credentials();
+    final s3 = S3Client(
+      _http,
+      _config,
+      identityId: identityId,
+      credentials: credentials,
+    );
     return CloudSession(
       identityId: identityId,
-      store: S3BackupStore(
-        _http,
-        _config,
-        identityId: identityId,
-        credentials: credentials,
-      ),
+      store: S3BackupStore(s3),
+      audio: S3AudioStore(s3),
     );
   }
 }
@@ -90,6 +103,11 @@ final cloudConnectorProvider = Provider<CloudConnector>(
   (ref) => CognitoCloudConnector(ref.watch(accountConfigProvider)),
 );
 
+/// 백업에서 받은 녹음 파일을 둘 폴더.
+final recordingsDirProvider = Provider<Future<Directory> Function()>(
+  (ref) => SessionRepository.recordingsDirectory,
+);
+
 class AccountState {
   const AccountState({
     this.provider,
@@ -99,6 +117,7 @@ class AccountState {
     this.busy = false,
     this.message,
     this.askRestore = false,
+    this.audioBackup = false,
   });
 
   final AuthProvider? provider;
@@ -113,6 +132,9 @@ class AccountState {
   /// 로그인 직후 원격 백업이 있어 "합칠까요?"를 물어야 할 때.
   final bool askRestore;
 
+  /// 녹음 파일도 백업하는지 (이 폰 설정).
+  final bool audioBackup;
+
   bool get signedIn => provider != null;
 
   AccountState copyWith({
@@ -121,6 +143,7 @@ class AccountState {
     String? message,
     bool clearMessage = false,
     bool? askRestore,
+    bool? audioBackup,
   }) => AccountState(
     provider: provider,
     name: name,
@@ -129,6 +152,7 @@ class AccountState {
     busy: busy ?? this.busy,
     message: clearMessage ? null : (message ?? this.message),
     askRestore: askRestore ?? this.askRestore,
+    audioBackup: audioBackup ?? this.audioBackup,
   );
 }
 
@@ -152,8 +176,14 @@ class AccountController extends Notifier<AccountState> {
   CloudSession? _session;
 
   Database get _db => ref.read(databaseProvider);
-  BackupService? get _service =>
-      _session == null ? null : BackupService(_db, _session!.store);
+  BackupService? get _service => _session == null
+      ? null
+      : BackupService(
+          _db,
+          _session!.store,
+          audio: _session!.audio,
+          audioDir: ref.read(recordingsDirProvider),
+        );
 
   @override
   AccountState build() {
@@ -195,6 +225,7 @@ class AccountController extends Notifier<AccountState> {
     SignInResult r,
     DateTime? last, {
     bool askRestore = false,
+    bool audioBackup = false,
   }) {
     state = AccountState(
       provider: p,
@@ -202,6 +233,7 @@ class AccountController extends Notifier<AccountState> {
       photoUrl: r.photoUrl,
       lastBackupAt: last,
       askRestore: askRestore,
+      audioBackup: audioBackup,
     );
   }
 
@@ -226,7 +258,12 @@ class AccountController extends Notifier<AccountState> {
           .read(cloudConnectorProvider)
           .connect(r.login, relogin: _relogin(p));
       if (!ref.mounted) return;
-      _signedIn(p, r, await _service!.lastBackupAt());
+      _signedIn(
+        p,
+        r,
+        await _service!.lastBackupAt(),
+        audioBackup: await audioBackupEnabled(_db),
+      );
     } on Exception {
       // 오프라인 등: 다음에 켤 때 다시 시도한다. 기록은 그대로다.
     }
@@ -242,7 +279,13 @@ class AccountController extends Notifier<AccountState> {
           .connect(r.login, relogin: _relogin(p));
       await _save(p, r, _session!.identityId);
       final hasRemote = await _service!.hasRemote();
-      _signedIn(p, r, await _service!.lastBackupAt(), askRestore: hasRemote);
+      _signedIn(
+        p,
+        r,
+        await _service!.lastBackupAt(),
+        askRestore: hasRemote,
+        audioBackup: await audioBackupEnabled(_db),
+      );
     } on SignInCancelled {
       state = state.copyWith(busy: false);
     } catch (_) {
@@ -315,6 +358,7 @@ class AccountController extends Notifier<AccountState> {
         name: state.name,
         photoUrl: state.photoUrl,
         message: msgDeleted,
+        audioBackup: state.audioBackup,
       );
     } catch (_) {
       state = state.copyWith(busy: false, message: msgBackupFailed);
@@ -336,6 +380,15 @@ class AccountController extends Notifier<AccountState> {
     } finally {
       if (ref.mounted) state = state.copyWith(busy: false);
     }
+  }
+
+  /// 녹음 파일 백업 켜기·끄기. 켜면 바로 백업해 이 폰 녹음을 올린다.
+  /// 끄면 그 뒤로 올리거나 받지 않는다 (이미 올린 파일은 "백업 지우기"로 지운다).
+  Future<void> setAudioBackup(bool on) async {
+    if (state.busy) return;
+    await setAudioBackupEnabled(_db, on);
+    state = state.copyWith(audioBackup: on);
+    if (on) await backupNow();
   }
 
   void clearMessage() => state = state.copyWith(clearMessage: true);

@@ -20,7 +20,8 @@ void main() {
   test('다운로드 페이지가 방침에 링크하고, 바뀐 개인정보 문구를 쓴다', () {
     final html = File('web_download/index.html').readAsStringSync();
     expect(html, contains('href="privacy.html"'));
-    expect(html, contains('녹음 소리와 음성 인식은 폰 안에서만 처리합니다.'));
+    expect(html, contains('음성 인식은 폰 안에서만 처리합니다.'));
+    expect(html, contains('녹음 파일도 백업'));
     expect(html, isNot(contains('녹음과 결과는 폰 밖으로 보내지 않습니다.')));
   });
 }

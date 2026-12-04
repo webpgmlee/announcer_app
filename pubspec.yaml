@@ -50,6 +50,7 @@ dependencies:
   google_sign_in: ^7.2.0
   kakao_flutter_sdk_user: ^2.1.0
   flutter_naver_login: ^2.1.1
+  flutter_tts: ^4.2.5
 
 dev_dependencies:
   flutter_test:

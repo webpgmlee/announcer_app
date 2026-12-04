@@ -3,6 +3,8 @@ import 'dart:typed_data';
 
 import 'package:announcer_app/app.dart';
 import 'package:announcer_app/audio/recorder.dart';
+import 'package:announcer_app/audio/speaker.dart';
+import 'package:announcer_app/analysis/language.dart';
 import 'package:announcer_app/data/challenge_repository.dart';
 import 'package:announcer_app/data/database.dart';
 import 'package:announcer_app/data/folder_repository.dart';
@@ -27,6 +29,22 @@ class IdleRecorder implements Recorder {
   Future<RecordResult> stop() => _done.future;
   @override
   Future<RecordResult> get finished => _done.future;
+}
+
+/// 소리를 내지 않고 읽으라고 한 글과 목소리를 적어 두는 음성 합성.
+class FakeSpeaker implements Speaker {
+  final spoken = <(String, ScriptLanguage, VoiceGender)>[];
+  int stops = 0;
+
+  @override
+  Future<void> speak(
+    String text, {
+    required ScriptLanguage language,
+    required VoiceGender voice,
+  }) async => spoken.add((text, language, voice));
+
+  @override
+  Future<void> stop() async => stops++;
 }
 
 class NoTranscriber implements Transcriber {
@@ -61,6 +79,9 @@ class TestStore {
   final ChallengeRepository challenges;
   late final ScriptRepository scripts;
 
+  /// 화면 테스트의 음성 합성.
+  final speaker = FakeSpeaker();
+
   List<Override> get overrides => [
         scriptRepositoryProvider.overrideWithValue(scripts),
         sessionRepositoryProvider.overrideWithValue(sessions),
@@ -71,6 +92,7 @@ class TestStore {
         challengeRepositoryProvider.overrideWithValue(challenges),
         recorderProvider.overrideWithValue(IdleRecorder()),
         transcriberProvider.overrideWithValue(NoTranscriber()),
+        speakerProvider.overrideWithValue(speaker),
       ];
 
   /// 시작 화면을 지나 메인 메뉴까지 띄운다.

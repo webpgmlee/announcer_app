@@ -1,7 +1,12 @@
 import 'dart:io';
 
+import 'package:announcer_app/analysis/compare.dart';
+import 'package:announcer_app/analysis/language.dart';
 import 'package:announcer_app/analysis/pitch.dart';
+import 'package:announcer_app/audio/speaker.dart';
 import 'package:announcer_app/data/models.dart';
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart' show Size, ValueKey;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../helpers.dart';
@@ -99,5 +104,77 @@ void main() {
     await store.scripts.delete(a);
     await openRecordings(tester);
     expect(find.text('아직 연습 기록이 없어요'), findsOneWidget);
+  });
+
+  testWidgets('휴지통 버튼을 눌러 확인하면 지워진다 (취소하면 그대로)', (tester) async {
+    final a = await addScript('날씨');
+    final path = await addSession(a, DateTime(2026, 11, 20, 9, 5), const Duration(seconds: 58), 301);
+    await openRecordings(tester);
+    await tester.tap(find.byTooltip('기록 지우기'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('취소'));
+    await tester.pumpAndSettle();
+    expect(find.text('날씨'), findsOneWidget);
+    await tester.tap(find.byTooltip('기록 지우기'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('지우기'));
+    await tester.pumpAndSettle();
+    expect(find.text('날씨'), findsNothing);
+    expect(await store.sessions.all(), isEmpty);
+    expect(File(path).existsSync(), isFalse);
+  });
+
+  testWidgets('상세 화면에서 지우면 목록으로 돌아가고 기록이 사라진다', (tester) async {
+    final a = await addScript('날씨');
+    await addSession(a, DateTime(2026, 11, 20, 9, 5), const Duration(seconds: 58), 301);
+    await openRecordings(tester);
+    await tester.tap(find.text('날씨'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('이 기록 지우기'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('지우기'));
+    await tester.pumpAndSettle();
+    expect(find.text('걸린 시간'), findsNothing);
+    expect(find.text('아직 연습 기록이 없어요'), findsOneWidget);
+  });
+
+  testWidgets('틀린 단어를 누르면 단어·문장의 올바른 소리를 고른 목소리로 들려준다', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(500, 1400);
+    addTearDown(tester.view.reset);
+    final a = await addScript('날씨');
+    await store.sessions.add(PracticeSession(
+      scriptId: a,
+      audioPath: '',
+      elapsed: const Duration(seconds: 5),
+      syllablesPerMinute: 300,
+      pitch: const [PitchPoint(t: Duration.zero, hz: 200)],
+      marks: const [
+        WordMark(scriptWord: '오늘은', status: MarkStatus.matched),
+        WordMark(scriptWord: '맑습니다.', heardWord: '말씀니다', status: MarkStatus.misheard),
+        WordMark(scriptWord: '내일은', status: MarkStatus.matched),
+      ],
+      createdAt: DateTime(2026, 11, 20, 9, 5),
+    ));
+    await openRecordings(tester);
+    await tester.tap(find.text('날씨'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('voice-picker')), findsOneWidget);
+
+    await tester.tap(find.text('맑습니다.'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('speak-word')));
+    await tester.tap(find.byKey(const ValueKey('speak-word')));
+    await tester.pumpAndSettle();
+    expect(store.speaker.spoken.last, ('맑습니다', ScriptLanguage.ko, VoiceGender.female));
+
+    await tester.ensureVisible(find.byKey(const ValueKey('voice-picker')));
+    await tester.tap(find.text('남성'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('speak-sentence')));
+    await tester.tap(find.byKey(const ValueKey('speak-sentence')));
+    await tester.pumpAndSettle();
+    expect(store.speaker.spoken.last, ('오늘은 맑습니다.', ScriptLanguage.ko, VoiceGender.male));
+    expect(await store.settings.voiceGender(), VoiceGender.male);
   });
 }

@@ -24,9 +24,9 @@ abstract class BackupStore {
   Future<void> delete();
 }
 
-/// S3 `private/<identityId>/backup.json.gz` (Cognito 임시 열쇠로 서명).
-class S3BackupStore implements BackupStore {
-  S3BackupStore(
+/// Cognito 임시 열쇠로 서명해 S3 `private/<identityId>/` 아래 파일을 다루는 연결.
+class S3Client {
+  S3Client(
     this._http,
     this._config, {
     required this.identityId,
@@ -42,12 +42,24 @@ class S3BackupStore implements BackupStore {
   final String identityId;
   final Future<AwsCredentials> Function() _credentials;
 
-  Uri get _uri => Uri.https(
-    '${_config.s3Bucket}.s3.${_config.cognitoRegion}.amazonaws.com',
-    '/private/$identityId/backup.json.gz',
-  );
+  /// 내 폴더 안 [name]의 S3 주소 (예: `backup.json.gz`, `audio/<uid>.wav`).
+  String keyFor(String name) => 'private/$identityId/$name';
 
-  Future<http.Response> _send(AWSHttpMethod method, {Uint8List? body}) async {
+  String get _host =>
+      '${_config.s3Bucket}.s3.${_config.cognitoRegion}.amazonaws.com';
+
+  Future<http.Response> send(
+    AWSHttpMethod method, {
+    String? key,
+    Map<String, String> query = const {},
+    Uint8List? body,
+    String contentType = 'application/octet-stream',
+  }) async {
+    final uri = Uri.https(
+      _host,
+      key == null ? '/' : '/$key',
+      query.isEmpty ? null : query,
+    );
     final c = await _credentials();
     final signer = AWSSigV4Signer(
       credentialsProvider: AWSCredentialsProvider(
@@ -57,8 +69,8 @@ class S3BackupStore implements BackupStore {
     final signed = await signer.sign(
       AWSHttpRequest(
         method: method,
-        uri: _uri,
-        headers: {if (body != null) 'Content-Type': 'application/gzip'},
+        uri: uri,
+        headers: {if (body != null) 'Content-Type': contentType},
         body: body ?? const [],
       ),
       credentialScope: AWSCredentialScope(
@@ -83,9 +95,58 @@ class S3BackupStore implements BackupStore {
     }
   }
 
+  /// 내 폴더 안 [prefix]로 시작하는 파일들의 S3 주소. 1000개가 넘으면 이어서 받는다.
+  Future<List<String>> list(String prefix) async {
+    final keys = <String>[];
+    String? token;
+    do {
+      final res = await send(
+        AWSHttpMethod.get,
+        query: {
+          'list-type': '2',
+          'prefix': keyFor(prefix),
+          'continuation-token': ?token,
+        },
+      );
+      if (res.statusCode != 200) {
+        throw BackupException('목록을 읽지 못했어요 (${res.statusCode})');
+      }
+      final xml = res.body;
+      keys.addAll(
+        RegExp(r'<Key>([^<]*)</Key>')
+            .allMatches(xml)
+            .map((m) => _unescape(m[1]!)),
+      );
+      final next = RegExp(
+        r'<NextContinuationToken>([^<]*)</NextContinuationToken>',
+      ).firstMatch(xml)?[1];
+      token = next == null ? null : _unescape(next);
+    } while (token != null);
+    return keys;
+  }
+
+  static String _unescape(String s) => s
+      .replaceAll('&lt;', '<')
+      .replaceAll('&gt;', '>')
+      .replaceAll('&quot;', '"')
+      .replaceAll('&apos;', "'")
+      .replaceAll('&amp;', '&');
+
+  /// 지우기 응답이 "지웠거나 원래 없었다"인지.
+  static bool deleted(int status) =>
+      status == 204 || status == 200 || status == 404;
+}
+
+/// S3 `private/<identityId>/backup.json.gz`.
+class S3BackupStore implements BackupStore {
+  S3BackupStore(this._s3);
+  final S3Client _s3;
+
+  String get _key => _s3.keyFor('backup.json.gz');
+
   @override
   Future<Uint8List?> read() async {
-    final res = await _send(AWSHttpMethod.get);
+    final res = await _s3.send(AWSHttpMethod.get, key: _key);
     if (res.statusCode == 404) return null;
     if (res.statusCode != 200) {
       throw BackupException('백업을 읽지 못했어요 (${res.statusCode})');
@@ -95,7 +156,12 @@ class S3BackupStore implements BackupStore {
 
   @override
   Future<void> write(Uint8List data) async {
-    final res = await _send(AWSHttpMethod.put, body: data);
+    final res = await _s3.send(
+      AWSHttpMethod.put,
+      key: _key,
+      body: data,
+      contentType: 'application/gzip',
+    );
     if (res.statusCode != 200) {
       throw BackupException('백업을 올리지 못했어요 (${res.statusCode})');
     }
@@ -103,10 +169,8 @@ class S3BackupStore implements BackupStore {
 
   @override
   Future<void> delete() async {
-    final res = await _send(AWSHttpMethod.delete);
-    if (res.statusCode != 204 &&
-        res.statusCode != 200 &&
-        res.statusCode != 404) {
+    final res = await _s3.send(AWSHttpMethod.delete, key: _key);
+    if (!S3Client.deleted(res.statusCode)) {
       throw BackupException('백업을 지우지 못했어요 (${res.statusCode})');
     }
   }

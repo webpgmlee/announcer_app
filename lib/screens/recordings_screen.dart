@@ -14,7 +14,7 @@ String formatDateTime(DateTime t) {
   return '${t.year}.${two(t.month)}.${two(t.day)} ${two(t.hour)}:${two(t.minute)}';
 }
 
-/// 녹음관리: 모든 원고의 연습 녹음 (최신순). 누르면 결과, 밀어서 삭제.
+/// 녹음관리: 모든 원고의 연습 녹음 (최신순). 누르면 결과, 휴지통 버튼이나 밀어서 삭제.
 class RecordingsScreen extends ConsumerStatefulWidget {
   const RecordingsScreen({super.key});
 
@@ -23,28 +23,16 @@ class RecordingsScreen extends ConsumerStatefulWidget {
 }
 
 class _RecordingsScreenState extends ConsumerState<RecordingsScreen> {
-  /// 밀어서 지운 기록. 다시 불러오기 전에 바로 화면에서 뺀다.
+  /// 지운 기록. 다시 불러오기 전에 바로 화면에서 뺀다.
   final _removed = <int>{};
 
-  Future<bool> _confirm() async =>
-      await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('이 기록을 지울까요?'),
-          content: const Text('녹음 파일도 함께 지워지고 되돌릴 수 없어요.'),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('취소'),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('지우기'),
-            ),
-          ],
-        ),
-      ) ??
-      false;
+  Future<bool> _confirm() => confirmDeleteRecording(context);
+
+  Future<void> _remove(PracticeSession s) async {
+    setState(() => _removed.add(s.id!));
+    await ref.read(sessionRepositoryProvider).delete(s.id!);
+    refreshLists(ref);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -88,18 +76,24 @@ class _RecordingsScreenState extends ConsumerState<RecordingsScreen> {
                 child: const Icon(Icons.delete_outline_rounded),
               ),
               confirmDismiss: (_) => _confirm(),
-              onDismissed: (_) async {
-                setState(() => _removed.add(s.id!));
-                await ref.read(sessionRepositoryProvider).delete(s.id!);
-                refreshLists(ref);
-              },
+              onDismissed: (_) => _remove(s),
               child: ListCard(
+                key: ValueKey('recording-${s.id}'),
                 icon: Icons.graphic_eq_rounded,
-                title: script.title,
-                subtitle: (
-                  '${formatDateTime(s.createdAt)} · '
-                  '${formatDuration(s.elapsed)} · ${script.lang == ScriptLanguage.en ? '${s.syllablesPerMinute.round()} WPM' : '1분당 ${s.syllablesPerMinute.round()}음절'}'
+                trailing: IconButton(
+                  tooltip: '기록 지우기',
+                  icon: Icon(
+                    Icons.delete_outline_rounded,
+                    color: context.palette.muted,
+                  ),
+                  onPressed: () async {
+                    if (await _confirm()) await _remove(s);
+                  },
                 ),
+                title: script.title,
+                subtitle:
+                    ('${formatDateTime(s.createdAt)} · '
+                    '${formatDuration(s.elapsed)} · ${script.lang == ScriptLanguage.en ? '${s.syllablesPerMinute.round()} WPM' : '1분당 ${s.syllablesPerMinute.round()}음절'}'),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
                     builder: (_) => ResultScreen(script: script, session: s),
